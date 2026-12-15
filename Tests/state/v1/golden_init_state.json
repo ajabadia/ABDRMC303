@@ -1,0 +1,14 @@
+{
+  "schema": "abd.mc303.state.v1",
+  "presetIndex": 0,
+  "presetName": "Init Acid Saw",
+  "drumMode": false,
+  "params": {
+    "tvf.cutoff": 6400.0,
+    "tvf.resonance": 0.42,
+    "tva.attack": 5.0,
+    "tva.decay": 240.0,
+    "tva.sustain": 0.65,
+    "tva.release": 180.0
+  }
+}

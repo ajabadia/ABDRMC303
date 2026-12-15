@@ -1,0 +1,63 @@
+# ============================================================================
+# ABDRMC303 — .gitignore
+# ============================================================================
+
+# Build outputs
+build/
+build-*/
+build_*/
+build_headless/
+build_tests/
+out/
+wasm/build/
+wasm/build_wasm/
+WebUI/dist/
+
+# Artefactos de compilación sueltos
+*.exe
+*.dll
+*.clap
+*.vst3
+*.lib
+*.pdb
+*.ilk
+*.exp
+*.obj
+
+# Dependencies
+node_modules/
+.pnpm-store/
+
+# Proprietary ROM dumps, extracted binary banks & raw captures (keep offline only)
+*.BIN
+*.bin
+*.rom
+*.syx
+*.sf2
+*.iso
+*.abdrom
+captures/*.wav
+roms/
+ExtractedBanks/
+Banks/
+
+# Logs, temp & IDE/OS metadata
+logs/
+*.log
+*.tmp
+nul
+.vs/
+*.user
+*.suo
+.DS_Store
+Thumbs.db
+.idea/
+.vscode/
+coverage/
+tmp/
+temp/
+.playwright-mcp/
+
+# Local tool caches & Python bytecode
+.codebase-memory/
+__pycache__/

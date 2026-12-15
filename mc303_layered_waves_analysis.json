@@ -1,0 +1,1241 @@
+{
+  "total_layered_only": 22,
+  "isolatable_via_solo_partner": 18,
+  "waves": [
+    {
+      "id": 9,
+      "name": "EM Pulse",
+      "splits": [
+        38,
+        41,
+        44,
+        47,
+        50,
+        53,
+        56,
+        59,
+        62,
+        65,
+        69,
+        76
+      ],
+      "has_solo_partner": true,
+      "layered_presets": [
+        {
+          "tone_index": 11,
+          "name": "jp8pls40",
+          "partial": 1,
+          "msb": 71,
+          "lsb": 0,
+          "pc": 1,
+          "ins_name": "JP8 pls. 1",
+          "match_source": "ic7_0x22F76_exact",
+          "partner_wave_id": 10,
+          "partner_wave_name": "SynSub",
+          "partner_is_solo": true,
+          "p1_header_hex": "00 40 00 09 10 01 4f 4f ff 40 40 40",
+          "p2_header_hex": "00 40 00 0a 10 00 00 4f ff 40 4c 40"
+        },
+        {
+          "tone_index": 60,
+          "name": "JPMG Bass",
+          "partial": 2,
+          "msb": 68,
+          "lsb": 0,
+          "pc": 12,
+          "ins_name": "JPMG bass",
+          "match_source": "ic7_0x22F76_exact",
+          "partner_wave_id": 3,
+          "partner_wave_name": "Synth Saw 2",
+          "partner_is_solo": true,
+          "p1_header_hex": "00 40 00 03 00 09 00 00 ff 40 40 43",
+          "p2_header_hex": "00 40 00 09 08 61 00 00 ff 40 40 3d"
+        },
+        {
+          "tone_index": 72,
+          "name": "RND Bass",
+          "partial": 1,
+          "msb": 64,
+          "lsb": 0,
+          "pc": 14,
+          "ins_name": "acid bass",
+          "match_source": "ic7_0x22F76_exact",
+          "partner_wave_id": 34,
+          "partner_wave_name": "PIZZICAT",
+          "partner_is_solo": true,
+          "p1_header_hex": "00 40 00 09 18 2c 01 66 ff 40 4c 40",
+          "p2_header_hex": "00 40 00 22 10 00 00 4f ff 40 4c 40"
+        },
+        {
+          "tone_index": 134,
+          "name": "LFOSaws",
+          "partial": 1,
+          "msb": 66,
+          "lsb": 0,
+          "pc": 30,
+          "ins_name": "LFO strings",
+          "match_source": "ic7_0x22F76_exact",
+          "partner_wave_id": 10,
+          "partner_wave_name": "SynSub",
+          "partner_is_solo": true,
+          "p1_header_hex": "00 40 00 09 10 3c 00 00 ff 40 40 40",
+          "p2_header_hex": "00 40 00 0a 00 61 00 00 ff 40 4c 40"
+        }
+      ]
+    },
+    {
+      "id": 12,
+      "name": "FLUTE",
+      "splits": [
+        68,
+        76,
+        83,
+        98,
+        105
+      ],
+      "has_solo_partner": true,
+      "layered_presets": [
+        {
+          "tone_index": 13,
+          "name": "EMS11",
+          "partial": 1,
+          "msb": 73,
+          "lsb": 0,
+          "pc": 1,
+          "ins_name": "flicker pls.",
+          "match_source": "ic7_0x22F76_exact",
+          "partner_wave_id": 13,
+          "partner_wave_name": "P5 Square A",
+          "partner_is_solo": true,
+          "p1_header_hex": "00 40 00 0c 01 14 00 00 ff 40 4d 40",
+          "p2_header_hex": "00 40 00 0d 10 00 00 4f ff 40 4c 40"
+        },
+        {
+          "tone_index": 256,
+          "name": "Bright Sax",
+          "partial": 2,
+          "msb": 66,
+          "lsb": 0,
+          "pc": 67,
+          "ins_name": "bright sax",
+          "match_source": "ic7_0x22F76_exact",
+          "partner_wave_id": 111,
+          "partner_wave_name": "KALIMBA",
+          "partner_is_solo": true,
+          "p1_header_hex": "00 40 00 6f 08 10 0d 19 ff 40 40 40",
+          "p2_header_hex": "00 40 00 0c 08 10 0d 19 ff 40 40 40"
+        }
+      ]
+    },
+    {
+      "id": 28,
+      "name": "Bass1",
+      "splits": [
+        38,
+        44,
+        51,
+        57,
+        62,
+        68,
+        76,
+        82,
+        89
+      ],
+      "has_solo_partner": true,
+      "layered_presets": [
+        {
+          "tone_index": 38,
+          "name": "Acid TB1",
+          "partial": 2,
+          "msb": 67,
+          "lsb": 0,
+          "pc": 8,
+          "ins_name": "acid TB 1",
+          "match_source": "ic7_0x22F76_exact",
+          "partner_wave_id": 19,
+          "partner_wave_name": "SYN_STR",
+          "partner_is_solo": true,
+          "p1_header_hex": "00 40 00 13 00 00 00 00 ff 40 40 40",
+          "p2_header_hex": "00 40 00 1c 00 00 00 00 ff 40 40 40"
+        },
+        {
+          "tone_index": 148,
+          "name": "VibVox",
+          "partial": 2,
+          "msb": 73,
+          "lsb": 0,
+          "pc": 34,
+          "ins_name": "vibravox",
+          "match_source": "ic7_0x22F76_exact",
+          "partner_wave_id": 60,
+          "partner_wave_name": "WCHME",
+          "partner_is_solo": true,
+          "p1_header_hex": "00 40 00 3c 08 14 0d 29 ff 40 40 43",
+          "p2_header_hex": "00 40 00 1c 00 3c 00 00 ff 40 40 3d"
+        }
+      ]
+    },
+    {
+      "id": 29,
+      "name": "SH-101 Bs 3",
+      "splits": [
+        45,
+        51,
+        58,
+        65,
+        79,
+        92
+      ],
+      "has_solo_partner": true,
+      "layered_presets": [
+        {
+          "tone_index": 39,
+          "name": "AcidTB 3",
+          "partial": 2,
+          "msb": 68,
+          "lsb": 0,
+          "pc": 8,
+          "ins_name": "acid TB 2",
+          "match_source": "ic7_0x22F76_exact",
+          "partner_wave_id": 4,
+          "partner_wave_name": "OB Saw 1A",
+          "partner_is_solo": true,
+          "p1_header_hex": "00 40 00 04 10 0a 00 00 ff 40 4c 40",
+          "p2_header_hex": "00 40 00 1d 00 00 00 00 ff 40 4c 40"
+        }
+      ]
+    },
+    {
+      "id": 38,
+      "name": "MG Attack",
+      "splits": [],
+      "has_solo_partner": true,
+      "layered_presets": [
+        {
+          "tone_index": 49,
+          "name": "MG Bass1",
+          "partial": 2,
+          "msb": 64,
+          "lsb": 0,
+          "pc": 11,
+          "ins_name": "MG bass 1",
+          "match_source": "ic7_0x22F76_exact",
+          "partner_wave_id": 33,
+          "partner_wave_name": "KG Poly Bs",
+          "partner_is_solo": true,
+          "p1_header_hex": "00 40 00 21 10 00 00 4f ff 3d 4c 40",
+          "p2_header_hex": "00 40 00 26 10 00 00 4f ff 43 40 40"
+        },
+        {
+          "tone_index": 51,
+          "name": "MG Bass3",
+          "partial": 1,
+          "msb": 66,
+          "lsb": 0,
+          "pc": 11,
+          "ins_name": "MG bass 3",
+          "match_source": "ic7_0x22F76_exact",
+          "partner_wave_id": 35,
+          "partner_wave_name": "Syn Bass C",
+          "partner_is_solo": true,
+          "p1_header_hex": "00 40 00 26 10 01 00 7b ff 40 4c 40",
+          "p2_header_hex": "00 40 00 23 00 00 00 00 ff 40 4c 40"
+        }
+      ]
+    },
+    {
+      "id": 56,
+      "name": "SYN_VOX1",
+      "splits": [
+        63,
+        75,
+        87,
+        95
+      ],
+      "has_solo_partner": true,
+      "layered_presets": [
+        {
+          "tone_index": 99,
+          "name": "2.2Pad",
+          "partial": 1,
+          "msb": 64,
+          "lsb": 0,
+          "pc": 24,
+          "ins_name": "2.2 pad",
+          "match_source": "ic7_0x22F76_exact",
+          "partner_wave_id": 18,
+          "partner_wave_name": "SAW",
+          "partner_is_solo": true,
+          "p1_header_hex": "00 40 00 38 00 32 00 00 ff 3e 40 3d",
+          "p2_header_hex": "00 40 00 12 00 01 00 00 ff 42 34 43"
+        },
+        {
+          "tone_index": 155,
+          "name": "UP FX",
+          "partial": 1,
+          "msb": 69,
+          "lsb": 0,
+          "pc": 35,
+          "ins_name": "UP FX",
+          "match_source": "ic7_0x22F76_exact",
+          "partner_wave_id": 3,
+          "partner_wave_name": "Synth Saw 2",
+          "partner_is_solo": true,
+          "p1_header_hex": "00 40 00 38 00 0a 00 7f ff 22 34 4a",
+          "p2_header_hex": "00 40 00 03 02 0a 00 7f ff 5e 34 40"
+        },
+        {
+          "tone_index": 187,
+          "name": "DigiClav",
+          "partial": 2,
+          "msb": 66,
+          "lsb": 0,
+          "pc": 43,
+          "ins_name": "digi. clav.",
+          "match_source": "ic7_0x22F76_exact",
+          "partner_wave_id": 17,
+          "partner_wave_name": "MG_BS5",
+          "partner_is_solo": true,
+          "p1_header_hex": "00 40 00 11 00 00 00 00 ff 36 40 40",
+          "p2_header_hex": "00 40 00 38 00 00 00 00 ff 4a 40 40"
+        },
+        {
+          "tone_index": 217,
+          "name": "DirtyBell2",
+          "partial": 1,
+          "msb": 69,
+          "lsb": 0,
+          "pc": 56,
+          "ins_name": "dirty bell 1",
+          "match_source": "ic7_0x22F76_exact",
+          "partner_wave_id": 56,
+          "partner_wave_name": "SYN_VOX1",
+          "partner_is_solo": false,
+          "p1_header_hex": "00 40 00 38 10 00 00 4f ff 40 34 40",
+          "p2_header_hex": "00 40 00 38 10 00 00 4f ff 40 3b 40"
+        },
+        {
+          "tone_index": 217,
+          "name": "DirtyBell2",
+          "partial": 2,
+          "msb": 69,
+          "lsb": 0,
+          "pc": 56,
+          "ins_name": "dirty bell 1",
+          "match_source": "ic7_0x22F76_exact",
+          "partner_wave_id": 56,
+          "partner_wave_name": "SYN_VOX1",
+          "partner_is_solo": false,
+          "p1_header_hex": "00 40 00 38 10 00 00 4f ff 40 34 40",
+          "p2_header_hex": "00 40 00 38 10 00 00 4f ff 40 3b 40"
+        }
+      ]
+    },
+    {
+      "id": 58,
+      "name": "BUBLE",
+      "splits": [],
+      "has_solo_partner": true,
+      "layered_presets": [
+        {
+          "tone_index": 100,
+          "name": "LowBirds Pad",
+          "partial": 2,
+          "msb": 65,
+          "lsb": 0,
+          "pc": 24,
+          "ins_name": "jungle pad",
+          "match_source": "ic7_0x22F76_exact",
+          "partner_wave_id": 57,
+          "partner_wave_name": "SYNVOX",
+          "partner_is_solo": true,
+          "p1_header_hex": "00 40 00 39 00 00 00 00 ff 40 34 40",
+          "p2_header_hex": "00 40 00 3a 08 0a 00 00 ff 40 10 40"
+        },
+        {
+          "tone_index": 302,
+          "name": "Bird",
+          "partial": 1,
+          "msb": 64,
+          "lsb": 0,
+          "pc": 82,
+          "ins_name": "bird",
+          "match_source": "ic7_0x22F76_exact",
+          "partner_wave_id": 58,
+          "partner_wave_name": "BUBLE",
+          "partner_is_solo": false,
+          "p1_header_hex": "00 40 00 3a 08 11 0d 42 ff 18 35 40",
+          "p2_header_hex": "00 40 00 3a 08 2c 0d 2f ff 68 40 40"
+        },
+        {
+          "tone_index": 302,
+          "name": "Bird",
+          "partial": 2,
+          "msb": 64,
+          "lsb": 0,
+          "pc": 82,
+          "ins_name": "bird",
+          "match_source": "ic7_0x22F76_exact",
+          "partner_wave_id": 58,
+          "partner_wave_name": "BUBLE",
+          "partner_is_solo": false,
+          "p1_header_hex": "00 40 00 3a 08 11 0d 42 ff 18 35 40",
+          "p2_header_hex": "00 40 00 3a 08 2c 0d 2f ff 68 40 40"
+        },
+        {
+          "tone_index": 303,
+          "name": "BigBirds",
+          "partial": 2,
+          "msb": 65,
+          "lsb": 0,
+          "pc": 82,
+          "ins_name": "low-bird",
+          "match_source": "ic7_0x22F76_exact",
+          "partner_wave_id": 143,
+          "partner_wave_name": "unk_143",
+          "partner_is_solo": false,
+          "p1_header_hex": "00 40 00 8f 10 14 00 00 ff 40 10 40",
+          "p2_header_hex": "00 40 00 3a 00 01 00 00 ff 40 10 40"
+        }
+      ]
+    },
+    {
+      "id": 61,
+      "name": "VIBE",
+      "splits": [
+        52,
+        63,
+        76,
+        85,
+        100
+      ],
+      "has_solo_partner": true,
+      "layered_presets": [
+        {
+          "tone_index": 119,
+          "name": "Goblin",
+          "partial": 2,
+          "msb": 72,
+          "lsb": 0,
+          "pc": 26,
+          "ins_name": "goblin",
+          "match_source": "ic7_0x22F76_exact",
+          "partner_wave_id": 60,
+          "partner_wave_name": "WCHME",
+          "partner_is_solo": true,
+          "p1_header_hex": "00 40 00 3c 00 00 00 00 ff 36 40 40",
+          "p2_header_hex": "00 40 00 3d 08 7f 00 2f ff 4a 58 40"
+        },
+        {
+          "tone_index": 301,
+          "name": "Bubble",
+          "partial": 1,
+          "msb": 69,
+          "lsb": 0,
+          "pc": 81,
+          "ins_name": "bubble",
+          "match_source": "ic7_0x22F76_exact",
+          "partner_wave_id": 61,
+          "partner_wave_name": "VIBE",
+          "partner_is_solo": false,
+          "p1_header_hex": "00 40 00 3d 00 00 00 00 ff 26 40 40",
+          "p2_header_hex": "00 40 00 3d 00 00 00 00 ff 5a 33 40"
+        },
+        {
+          "tone_index": 301,
+          "name": "Bubble",
+          "partial": 2,
+          "msb": 69,
+          "lsb": 0,
+          "pc": 81,
+          "ins_name": "bubble",
+          "match_source": "ic7_0x22F76_exact",
+          "partner_wave_id": 61,
+          "partner_wave_name": "VIBE",
+          "partner_is_solo": false,
+          "p1_header_hex": "00 40 00 3d 00 00 00 00 ff 26 40 40",
+          "p2_header_hex": "00 40 00 3d 00 00 00 00 ff 5a 33 40"
+        }
+      ]
+    },
+    {
+      "id": 62,
+      "name": "VS Bell 2",
+      "splits": [
+        55,
+        63,
+        71,
+        77,
+        82,
+        88,
+        92,
+        100,
+        106
+      ],
+      "has_solo_partner": true,
+      "layered_presets": [
+        {
+          "tone_index": 103,
+          "name": "Ambient Pad",
+          "partial": 1,
+          "msb": 68,
+          "lsb": 0,
+          "pc": 24,
+          "ins_name": "ambient pad",
+          "match_source": "ic7_0x22F76_exact",
+          "partner_wave_id": 50,
+          "partner_wave_name": "MG White Nz",
+          "partner_is_solo": true,
+          "p1_header_hex": "00 40 00 3e 00 01 00 00 ff 40 37 40",
+          "p2_header_hex": "00 40 00 32 00 01 00 00 ff 40 40 40"
+        },
+        {
+          "tone_index": 300,
+          "name": "Stream",
+          "partial": 1,
+          "msb": 68,
+          "lsb": 0,
+          "pc": 81,
+          "ins_name": "stream",
+          "match_source": "ic7_0x22F76_exact",
+          "partner_wave_id": 62,
+          "partner_wave_name": "VS Bell 2",
+          "partner_is_solo": false,
+          "p1_header_hex": "00 40 00 3e 00 00 00 00 ff 18 29 40",
+          "p2_header_hex": "00 40 00 3e 00 05 00 00 ff 68 38 40"
+        },
+        {
+          "tone_index": 300,
+          "name": "Stream",
+          "partial": 2,
+          "msb": 68,
+          "lsb": 0,
+          "pc": 81,
+          "ins_name": "stream",
+          "match_source": "ic7_0x22F76_exact",
+          "partner_wave_id": 62,
+          "partner_wave_name": "VS Bell 2",
+          "partner_is_solo": false,
+          "p1_header_hex": "00 40 00 3e 00 00 00 00 ff 18 29 40",
+          "p2_header_hex": "00 40 00 3e 00 05 00 00 ff 68 38 40"
+        }
+      ]
+    },
+    {
+      "id": 63,
+      "name": "MARIMBA",
+      "splits": [
+        53,
+        71,
+        88,
+        100
+      ],
+      "has_solo_partner": true,
+      "layered_presets": [
+        {
+          "tone_index": 104,
+          "name": "FrangePad",
+          "partial": 1,
+          "msb": 69,
+          "lsb": 0,
+          "pc": 24,
+          "ins_name": "flanger pad",
+          "match_source": "ic7_0x22F76_exact",
+          "partner_wave_id": 13,
+          "partner_wave_name": "P5 Square A",
+          "partner_is_solo": true,
+          "p1_header_hex": "00 40 00 3f 10 15 00 5f ff 36 34 40",
+          "p2_header_hex": "00 40 00 0d 00 01 00 67 ff 4a 40 40"
+        },
+        {
+          "tone_index": 357,
+          "name": "Windchime",
+          "partial": 1,
+          "msb": 66,
+          "lsb": 0,
+          "pc": 99,
+          "ins_name": "wind-chime",
+          "match_source": "ic7_0x22F76_exact",
+          "partner_wave_id": 63,
+          "partner_wave_name": "MARIMBA",
+          "partner_is_solo": false,
+          "p1_header_hex": "00 40 00 3f 08 20 05 08 ff 18 39 40",
+          "p2_header_hex": "00 40 00 3f 08 26 0a 05 ff 68 40 40"
+        },
+        {
+          "tone_index": 357,
+          "name": "Windchime",
+          "partial": 2,
+          "msb": 66,
+          "lsb": 0,
+          "pc": 99,
+          "ins_name": "wind-chime",
+          "match_source": "ic7_0x22F76_exact",
+          "partner_wave_id": 63,
+          "partner_wave_name": "MARIMBA",
+          "partner_is_solo": false,
+          "p1_header_hex": "00 40 00 3f 08 20 05 08 ff 18 39 40",
+          "p2_header_hex": "00 40 00 3f 08 26 0a 05 ff 68 40 40"
+        }
+      ]
+    },
+    {
+      "id": 68,
+      "name": "PAN_FLT",
+      "splits": [
+        77,
+        88,
+        106
+      ],
+      "has_solo_partner": true,
+      "layered_presets": [
+        {
+          "tone_index": 107,
+          "name": "Fantasia",
+          "partial": 1,
+          "msb": 66,
+          "lsb": 0,
+          "pc": 25,
+          "ins_name": "fantasia",
+          "match_source": "ic7_0x22F76_exact",
+          "partner_wave_id": 22,
+          "partner_wave_name": "2600 Pulse 2",
+          "partner_is_solo": true,
+          "p1_header_hex": "00 40 00 44 00 34 19 00 ff 3e 40 40",
+          "p2_header_hex": "00 40 00 16 00 2a 00 00 ff 42 40 43"
+        },
+        {
+          "tone_index": 108,
+          "name": "Crystal",
+          "partial": 1,
+          "msb": 67,
+          "lsb": 0,
+          "pc": 25,
+          "ins_name": "crystal",
+          "match_source": "ic7_0x22F76_exact",
+          "partner_wave_id": 68,
+          "partner_wave_name": "PAN_FLT",
+          "partner_is_solo": false,
+          "p1_header_hex": "00 40 00 44 08 3c 19 00 ff 01 2d 3a",
+          "p2_header_hex": "00 40 00 44 08 32 19 00 ff 7f 2d 46"
+        },
+        {
+          "tone_index": 108,
+          "name": "Crystal",
+          "partial": 2,
+          "msb": 67,
+          "lsb": 0,
+          "pc": 25,
+          "ins_name": "crystal",
+          "match_source": "ic7_0x22F76_exact",
+          "partner_wave_id": 68,
+          "partner_wave_name": "PAN_FLT",
+          "partner_is_solo": false,
+          "p1_header_hex": "00 40 00 44 08 3c 19 00 ff 01 2d 3a",
+          "p2_header_hex": "00 40 00 44 08 32 19 00 ff 7f 2d 46"
+        },
+        {
+          "tone_index": 152,
+          "name": "FeedBell",
+          "partial": 2,
+          "msb": 66,
+          "lsb": 0,
+          "pc": 35,
+          "ins_name": "feed bell",
+          "match_source": "ic7_0x22F76_exact",
+          "partner_wave_id": 82,
+          "partner_wave_name": "MG Pink Nz",
+          "partner_is_solo": true,
+          "p1_header_hex": "00 40 00 52 08 19 00 00 ff 01 45 3d",
+          "p2_header_hex": "00 40 00 44 00 00 00 00 ff 7f 4c 3d"
+        },
+        {
+          "tone_index": 182,
+          "name": "E.Piano 2",
+          "partial": 2,
+          "msb": 67,
+          "lsb": 0,
+          "pc": 41,
+          "ins_name": "e.piano 4",
+          "match_source": "ic7_0x22F76_exact",
+          "partner_wave_id": 67,
+          "partner_wave_name": "TUBULAR",
+          "partner_is_solo": true,
+          "p1_header_hex": "00 40 00 43 00 00 00 00 ff 40 40 40",
+          "p2_header_hex": "00 40 00 44 10 46 00 0d ff 40 40 40"
+        }
+      ]
+    },
+    {
+      "id": 69,
+      "name": "FANTBELL sub",
+      "splits": [
+        60,
+        65,
+        74,
+        86,
+        95,
+        105
+      ],
+      "has_solo_partner": true,
+      "layered_presets": [
+        {
+          "tone_index": 109,
+          "name": "BreathBell",
+          "partial": 1,
+          "msb": 68,
+          "lsb": 0,
+          "pc": 25,
+          "ins_name": "exo. bell pad",
+          "match_source": "ic7_0x22F76_exact",
+          "partner_wave_id": 70,
+          "partner_wave_name": "JP-8 Saw A",
+          "partner_is_solo": true,
+          "p1_header_hex": "00 40 00 45 00 03 00 00 ff 40 3d 2c",
+          "p2_header_hex": "00 40 00 46 10 03 00 00 ff 40 40 40"
+        },
+        {
+          "tone_index": 261,
+          "name": "MouseFlute",
+          "partial": 1,
+          "msb": 67,
+          "lsb": 0,
+          "pc": 69,
+          "ins_name": "pipe lead 2",
+          "match_source": "ic7_0x22F76_exact",
+          "partner_wave_id": 14,
+          "partner_wave_name": "JU-2 Sub OSC",
+          "partner_is_solo": true,
+          "p1_header_hex": "00 40 00 45 00 3c 00 66 ff 3e 33 40",
+          "p2_header_hex": "00 40 00 0e 00 3c 00 48 ff 42 40 40"
+        },
+        {
+          "tone_index": 262,
+          "name": "Shakuhachi",
+          "partial": 2,
+          "msb": 64,
+          "lsb": 0,
+          "pc": 70,
+          "ins_name": "shakuhachi",
+          "match_source": "ic7_0x22F76_exact",
+          "partner_wave_id": 76,
+          "partner_wave_name": "MUTE_TP",
+          "partner_is_solo": false,
+          "p1_header_hex": "00 40 00 4c 08 0c 00 19 ff 40 40 40",
+          "p2_header_hex": "00 40 00 45 08 0c 00 19 ff 40 40 40"
+        },
+        {
+          "tone_index": 294,
+          "name": "Burst Noise",
+          "partial": 2,
+          "msb": 65,
+          "lsb": 0,
+          "pc": 80,
+          "ins_name": "burst noise",
+          "match_source": "ic7_0x22F76_exact",
+          "partner_wave_id": 139,
+          "partner_wave_name": "THUND",
+          "partner_is_solo": false,
+          "p1_header_hex": "00 40 00 8b 01 0a 00 4f ff 36 4b 40",
+          "p2_header_hex": "00 40 00 45 08 14 00 00 ff 4a 4c 40"
+        }
+      ]
+    },
+    {
+      "id": 72,
+      "name": "CHOIR",
+      "splits": [
+        55,
+        66,
+        90
+      ],
+      "has_solo_partner": true,
+      "layered_presets": [
+        {
+          "tone_index": 110,
+          "name": "Echo Bell",
+          "partial": 2,
+          "msb": 69,
+          "lsb": 0,
+          "pc": 25,
+          "ins_name": "echo bell",
+          "match_source": "ic7_0x22F76_exact",
+          "partner_wave_id": 71,
+          "partner_wave_name": "Soft Pad A",
+          "partner_is_solo": true,
+          "p1_header_hex": "00 40 00 47 09 28 0d 19 ff 43 40 40",
+          "p2_header_hex": "00 40 00 48 00 3c 00 00 ff 3b 45 40"
+        }
+      ]
+    },
+    {
+      "id": 76,
+      "name": "MUTE_TP",
+      "splits": [
+        65,
+        69,
+        75,
+        81,
+        87,
+        94,
+        98
+      ],
+      "has_solo_partner": true,
+      "layered_presets": [
+        {
+          "tone_index": 123,
+          "name": "LFO Horror",
+          "partial": 2,
+          "msb": 66,
+          "lsb": 0,
+          "pc": 27,
+          "ins_name": "horror pad",
+          "match_source": "ic7_0x22F76_exact",
+          "partner_wave_id": 75,
+          "partner_wave_name": "SHFX11",
+          "partner_is_solo": true,
+          "p1_header_hex": "00 40 00 4b 01 02 00 00 ff 40 40 40",
+          "p2_header_hex": "00 40 00 4c 01 1e 00 00 ff 40 40 40"
+        },
+        {
+          "tone_index": 262,
+          "name": "Shakuhachi",
+          "partial": 1,
+          "msb": 64,
+          "lsb": 0,
+          "pc": 70,
+          "ins_name": "shakuhachi",
+          "match_source": "ic7_0x22F76_exact",
+          "partner_wave_id": 69,
+          "partner_wave_name": "FANTBELL sub",
+          "partner_is_solo": false,
+          "p1_header_hex": "00 40 00 4c 08 0c 00 19 ff 40 40 40",
+          "p2_header_hex": "00 40 00 45 08 0c 00 19 ff 40 40 40"
+        }
+      ]
+    },
+    {
+      "id": 80,
+      "name": "OrgChord",
+      "splits": [
+        66,
+        78,
+        91
+      ],
+      "has_solo_partner": true,
+      "layered_presets": [
+        {
+          "tone_index": 139,
+          "name": "Space Voice",
+          "partial": 1,
+          "msb": 64,
+          "lsb": 0,
+          "pc": 34,
+          "ins_name": "space voice",
+          "match_source": "ic7_0x22F76_exact",
+          "partner_wave_id": 80,
+          "partner_wave_name": "OrgChord",
+          "partner_is_solo": false,
+          "p1_header_hex": "00 40 00 50 10 01 00 00 ff 18 40 40",
+          "p2_header_hex": "00 40 00 50 10 01 00 00 ff 68 47 40"
+        },
+        {
+          "tone_index": 139,
+          "name": "Space Voice",
+          "partial": 2,
+          "msb": 64,
+          "lsb": 0,
+          "pc": 34,
+          "ins_name": "space voice",
+          "match_source": "ic7_0x22F76_exact",
+          "partner_wave_id": 80,
+          "partner_wave_name": "OrgChord",
+          "partner_is_solo": false,
+          "p1_header_hex": "00 40 00 50 10 01 00 00 ff 18 40 40",
+          "p2_header_hex": "00 40 00 50 10 01 00 00 ff 68 47 40"
+        },
+        {
+          "tone_index": 144,
+          "name": "VoxLead",
+          "partial": 1,
+          "msb": 69,
+          "lsb": 0,
+          "pc": 34,
+          "ins_name": "leadvox",
+          "match_source": "ic7_0x22F76_exact",
+          "partner_wave_id": 80,
+          "partner_wave_name": "OrgChord",
+          "partner_is_solo": false,
+          "p1_header_hex": "00 40 00 50 00 00 00 00 ff 3e 40 3d",
+          "p2_header_hex": "00 40 00 50 00 00 00 00 ff 3e 43 43"
+        },
+        {
+          "tone_index": 144,
+          "name": "VoxLead",
+          "partial": 2,
+          "msb": 69,
+          "lsb": 0,
+          "pc": 34,
+          "ins_name": "leadvox",
+          "match_source": "ic7_0x22F76_exact",
+          "partner_wave_id": 80,
+          "partner_wave_name": "OrgChord",
+          "partner_is_solo": false,
+          "p1_header_hex": "00 40 00 50 00 00 00 00 ff 3e 40 3d",
+          "p2_header_hex": "00 40 00 50 00 00 00 00 ff 3e 43 43"
+        },
+        {
+          "tone_index": 146,
+          "name": "SkyVox",
+          "partial": 1,
+          "msb": 71,
+          "lsb": 0,
+          "pc": 34,
+          "ins_name": "sky vox",
+          "match_source": "ic7_0x22F76_exact",
+          "partner_wave_id": 60,
+          "partner_wave_name": "WCHME",
+          "partner_is_solo": true,
+          "p1_header_hex": "00 40 00 50 00 00 00 00 ff 3d 47 3d",
+          "p2_header_hex": "00 40 00 3c 12 00 00 0d ff 42 40 43"
+        }
+      ]
+    },
+    {
+      "id": 89,
+      "name": "Dist. Organ",
+      "splits": [
+        37,
+        41,
+        47,
+        54,
+        61,
+        67,
+        74,
+        80,
+        87,
+        93
+      ],
+      "has_solo_partner": true,
+      "layered_presets": [
+        {
+          "tone_index": 174,
+          "name": "Noise SD",
+          "partial": 2,
+          "msb": 67,
+          "lsb": 0,
+          "pc": 38,
+          "ins_name": "noise snare",
+          "match_source": "ic7_0x22F76_exact",
+          "partner_wave_id": 53,
+          "partner_wave_name": "Digiwave 3",
+          "partner_is_solo": true,
+          "p1_header_hex": "00 40 00 35 00 00 00 00 ff 40 43 5e",
+          "p2_header_hex": "00 40 00 59 00 00 00 00 ff 40 40 40"
+        },
+        {
+          "tone_index": 414,
+          "name": "909 SD",
+          "partial": 1,
+          "msb": 64,
+          "lsb": 0,
+          "pc": 119,
+          "ins_name": "909 SD",
+          "match_source": "ic7_0x22F76_exact",
+          "partner_wave_id": 235,
+          "partner_wave_name": "unk_235",
+          "partner_is_solo": false,
+          "p1_header_hex": "00 40 00 59 00 00 00 00 ff 40 40 5e",
+          "p2_header_hex": "00 40 00 eb 00 00 00 00 ff 40 58 5e"
+        },
+        {
+          "tone_index": 417,
+          "name": "80809 SD",
+          "partial": 2,
+          "msb": 67,
+          "lsb": 0,
+          "pc": 119,
+          "ins_name": "80809 SD",
+          "match_source": "ic7_0x22F76_exact",
+          "partner_wave_id": 237,
+          "partner_wave_name": "unk_237",
+          "partner_is_solo": false,
+          "p1_header_hex": "00 40 00 ed 00 00 00 00 ff 40 34 68",
+          "p2_header_hex": "00 40 00 59 00 00 00 00 ff 40 40 68"
+        },
+        {
+          "tone_index": 430,
+          "name": "909 SD Set",
+          "partial": 2,
+          "msb": 64,
+          "lsb": 0,
+          "pc": 122,
+          "ins_name": "909 SD",
+          "match_source": "ic7_0x22F76_exact",
+          "partner_wave_id": 235,
+          "partner_wave_name": "unk_235",
+          "partner_is_solo": false,
+          "p1_header_hex": "00 40 00 eb 00 00 00 00 ff 40 40 54",
+          "p2_header_hex": "00 40 00 59 00 00 00 00 ff 40 41 10"
+        }
+      ]
+    },
+    {
+      "id": 90,
+      "name": "CLAV",
+      "splits": [
+        46,
+        52,
+        65,
+        78,
+        92,
+        99
+      ],
+      "has_solo_partner": true,
+      "layered_presets": [
+        {
+          "tone_index": 177,
+          "name": "A.Piano",
+          "partial": 1,
+          "msb": 64,
+          "lsb": 0,
+          "pc": 40,
+          "ins_name": "ac. piano",
+          "match_source": "ic7_0x22F76_exact",
+          "partner_wave_id": 90,
+          "partner_wave_name": "CLAV",
+          "partner_is_solo": false,
+          "p1_header_hex": "00 47 00 5a 00 00 00 00 ff 40 40 40",
+          "p2_header_hex": "00 47 00 5a 00 00 00 00 ff 40 40 40"
+        },
+        {
+          "tone_index": 177,
+          "name": "A.Piano",
+          "partial": 2,
+          "msb": 64,
+          "lsb": 0,
+          "pc": 40,
+          "ins_name": "ac. piano",
+          "match_source": "ic7_0x22F76_exact",
+          "partner_wave_id": 90,
+          "partner_wave_name": "CLAV",
+          "partner_is_solo": false,
+          "p1_header_hex": "00 47 00 5a 00 00 00 00 ff 40 40 40",
+          "p2_header_hex": "00 47 00 5a 00 00 00 00 ff 40 40 40"
+        },
+        {
+          "tone_index": 178,
+          "name": "Brite Piano",
+          "partial": 1,
+          "msb": 65,
+          "lsb": 0,
+          "pc": 40,
+          "ins_name": "bright piano",
+          "match_source": "ic7_0x22F76_exact",
+          "partner_wave_id": 39,
+          "partner_wave_name": "BAR_SAX",
+          "partner_is_solo": true,
+          "p1_header_hex": "00 47 00 5a 00 00 00 00 ff 40 40 3d",
+          "p2_header_hex": "00 47 00 27 00 00 00 00 ff 40 4c 43"
+        },
+        {
+          "tone_index": 184,
+          "name": "NoizPiano",
+          "partial": 1,
+          "msb": 65,
+          "lsb": 0,
+          "pc": 42,
+          "ins_name": "noise piano",
+          "match_source": "ic7_0x22F76_exact",
+          "partner_wave_id": 13,
+          "partner_wave_name": "P5 Square A",
+          "partner_is_solo": true,
+          "p1_header_hex": "00 47 00 5a 10 00 00 00 ff 40 40 40",
+          "p2_header_hex": "00 47 00 0d 10 00 00 00 ff 40 4c 40"
+        }
+      ]
+    },
+    {
+      "id": 101,
+      "name": "JAZZ_GT",
+      "splits": [
+        51,
+        62,
+        73,
+        77,
+        100,
+        100
+      ],
+      "has_solo_partner": true,
+      "layered_presets": [
+        {
+          "tone_index": 206,
+          "name": "SqrPrc",
+          "partial": 1,
+          "msb": 64,
+          "lsb": 0,
+          "pc": 54,
+          "ins_name": "sqr. perc",
+          "match_source": "ic7_0x22F76_exact",
+          "partner_wave_id": 16,
+          "partner_wave_name": "MG Square A",
+          "partner_is_solo": true,
+          "p1_header_hex": "00 40 00 65 00 00 00 00 ff 40 40 40",
+          "p2_header_hex": "00 40 00 10 00 00 00 00 ff 40 4c 40"
+        },
+        {
+          "tone_index": 218,
+          "name": "DirtyBell",
+          "partial": 1,
+          "msb": 70,
+          "lsb": 0,
+          "pc": 56,
+          "ins_name": "dirty bell 2",
+          "match_source": "ic7_0x22F76_exact",
+          "partner_wave_id": 101,
+          "partner_wave_name": "JAZZ_GT",
+          "partner_is_solo": false,
+          "p1_header_hex": "00 40 00 65 10 00 00 4f ff 40 40 40",
+          "p2_header_hex": "00 40 00 65 10 00 00 4f ff 40 41 40"
+        },
+        {
+          "tone_index": 218,
+          "name": "DirtyBell",
+          "partial": 2,
+          "msb": 70,
+          "lsb": 0,
+          "pc": 56,
+          "ins_name": "dirty bell 2",
+          "match_source": "ic7_0x22F76_exact",
+          "partner_wave_id": 101,
+          "partner_wave_name": "JAZZ_GT",
+          "partner_is_solo": false,
+          "p1_header_hex": "00 40 00 65 10 00 00 4f ff 40 40 40",
+          "p2_header_hex": "00 40 00 65 10 00 00 4f ff 40 41 40"
+        }
+      ]
+    },
+    {
+      "id": 131,
+      "name": "S_PULL",
+      "splits": [],
+      "has_solo_partner": false,
+      "layered_presets": [
+        {
+          "tone_index": 286,
+          "name": "Afro Feet",
+          "partial": 1,
+          "msb": 66,
+          "lsb": 0,
+          "pc": 77,
+          "ins_name": "afro feet",
+          "match_source": "ic7_0x22F76_exact",
+          "partner_wave_id": 131,
+          "partner_wave_name": "S_PULL",
+          "partner_is_solo": false,
+          "p1_header_hex": "00 40 00 83 00 00 00 00 ff 40 40 40",
+          "p2_header_hex": "00 40 00 83 00 00 00 00 ff 40 40 40"
+        },
+        {
+          "tone_index": 286,
+          "name": "Afro Feet",
+          "partial": 2,
+          "msb": 66,
+          "lsb": 0,
+          "pc": 77,
+          "ins_name": "afro feet",
+          "match_source": "ic7_0x22F76_exact",
+          "partner_wave_id": 131,
+          "partner_wave_name": "S_PULL",
+          "partner_is_solo": false,
+          "p1_header_hex": "00 40 00 83 00 00 00 00 ff 40 40 40",
+          "p2_header_hex": "00 40 00 83 00 00 00 00 ff 40 40 40"
+        },
+        {
+          "tone_index": 441,
+          "name": "Afrofeet BD",
+          "partial": 1,
+          "msb": 69,
+          "lsb": 0,
+          "pc": 124,
+          "ins_name": "afro feet BD",
+          "match_source": "ic7_0x22F76_exact",
+          "partner_wave_id": 249,
+          "partner_wave_name": "unk_249",
+          "partner_is_solo": false,
+          "p1_header_hex": "00 40 00 83 00 00 00 00 ff 40 43 2c",
+          "p2_header_hex": "00 40 00 f9 00 00 00 00 ff 40 38 0e"
+        }
+      ]
+    },
+    {
+      "id": 137,
+      "name": "BRX",
+      "splits": [],
+      "has_solo_partner": false,
+      "layered_presets": [
+        {
+          "tone_index": 293,
+          "name": "Starship",
+          "partial": 1,
+          "msb": 64,
+          "lsb": 0,
+          "pc": 80,
+          "ins_name": "starship",
+          "match_source": "ic7_0x22F76_exact",
+          "partner_wave_id": 138,
+          "partner_wave_name": "SEA",
+          "partner_is_solo": false,
+          "p1_header_hex": "00 40 00 89 00 6f 2f 7f ff 31 40 40",
+          "p2_header_hex": "00 40 00 8a 00 00 00 00 ff 4f 40 40"
+        }
+      ]
+    },
+    {
+      "id": 138,
+      "name": "SEA",
+      "splits": [],
+      "has_solo_partner": false,
+      "layered_presets": [
+        {
+          "tone_index": 293,
+          "name": "Starship",
+          "partial": 2,
+          "msb": 64,
+          "lsb": 0,
+          "pc": 80,
+          "ins_name": "starship",
+          "match_source": "ic7_0x22F76_exact",
+          "partner_wave_id": 137,
+          "partner_wave_name": "BRX",
+          "partner_is_solo": false,
+          "p1_header_hex": "00 40 00 89 00 6f 2f 7f ff 31 40 40",
+          "p2_header_hex": "00 40 00 8a 00 00 00 00 ff 4f 40 40"
+        }
+      ]
+    },
+    {
+      "id": 139,
+      "name": "THUND",
+      "splits": [],
+      "has_solo_partner": false,
+      "layered_presets": [
+        {
+          "tone_index": 294,
+          "name": "Burst Noise",
+          "partial": 1,
+          "msb": 65,
+          "lsb": 0,
+          "pc": 80,
+          "ins_name": "burst noise",
+          "match_source": "ic7_0x22F76_exact",
+          "partner_wave_id": 69,
+          "partner_wave_name": "FANTBELL sub",
+          "partner_is_solo": false,
+          "p1_header_hex": "00 40 00 8b 01 0a 00 4f ff 36 4b 40",
+          "p2_header_hex": "00 40 00 45 08 14 00 00 ff 4a 4c 40"
+        }
+      ]
+    }
+  ]
+}

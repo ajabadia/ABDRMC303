@@ -1,0 +1,22 @@
+{
+  "schema": "abd.bridgeProtocol.v1",
+  "engineId": "mc303_synth",
+  "pluginId": "com.abdsynths.abdrmc303",
+  "rpcMethods": [
+    "getParamGroups",
+    "loadFactoryPreset",
+    "getStateJson",
+    "setStateJson",
+    "setParamByKey",
+    "getParamByKey",
+    "allNotesOff",
+    "setPitchBend",
+    "setModWheel",
+    "setSustainPedal",
+    "setTempoBPM",
+    "setDiagnosticProbe",
+    "mountBankFromFile",
+    "getBankStatus",
+    "getTelemetryJson"
+  ]
+}
