@@ -43,16 +43,25 @@ export function mountTopLcdBar(hostEl, bridge, callbacks = {}) {
   bar.append(leftSlot, centerGroup, navGroup);
   hostEl.appendChild(bar);
 
-  const presets = bridge.listFactoryPresets?.() || [];
+  const menuModel = buildLcdMenu(bridge);
+  let lastMenuPresetCount = (bridge.listFactoryPresets?.() || []).length;
+  const syncMenuPresets = () => {
+    const curPresets = bridge.listFactoryPresets?.() || [];
+    if (curPresets.length !== lastMenuPresetCount) {
+      lastMenuPresetCount = curPresets.length;
+      menuModel[0].sub = curPresets.map((name, idx) => ({ label: name.slice(0, 16), type: 'action', paramId: `PRESET:${idx}` }));
+    }
+  };
   const lcd = createLcdPanel(lcdHost, {
-    menu: buildLcdMenu(bridge),
+    menu: menuModel,
     lines: 2,
     widthChars: 20,
     idle: () => {
+      const curPresets = bridge.listFactoryPresets?.() || [];
       const idx = bridge.getPresetIndex?.() ?? 0;
-      const total = Math.max(1, presets.length);
+      const total = Math.max(1, curPresets.length);
       return [
-        `MC-303  P${String(idx + 1).padStart(2, '0')}/${String(total).padStart(2, '0')}`,
+        `MC-303 P${String(idx + 1).padStart(3, '0')}/${String(total).padStart(3, '0')}`,
         (bridge.getPresetName?.() || 'Init Acid Saw').slice(0, 20),
       ];
     },
@@ -81,9 +90,10 @@ export function mountTopLcdBar(hostEl, bridge, callbacks = {}) {
   });
 
   const stepPreset = (delta) => {
-    if (!presets.length) return;
+    const curPresets = bridge.listFactoryPresets?.() || [];
+    if (!curPresets.length) return;
     const cur = bridge.getPresetIndex?.() ?? 0;
-    void bridge.loadFactoryPreset?.((cur + delta + presets.length) % presets.length);
+    void bridge.loadFactoryPreset?.((cur + delta + curPresets.length) % curPresets.length);
     lcd.repaint?.();
   };
 
@@ -100,8 +110,9 @@ export function mountTopLcdBar(hostEl, bridge, callbacks = {}) {
   const initBtn = mkBtn(t('lcd.init'), 'Init', () => callbacks.onAction?.('initPatch'));
   const toneBtn = mkBtn('TONE', 'Tone', () => callbacks.onAction?.('tabTone'));
   const drumBtn = mkBtn('DRUM', 'Drum Kit', () => callbacks.onAction?.('tabDrum'));
-  mkBtn('SYX', 'Presets / SysEx', () => callbacks.onAction?.('tabPresets'));
+  mkBtn('SYX', 'Bank Manager (CAS)', () => callbacks.onAction?.('openUnifiedBankManager'));
   const panicBtn = mkBtn(t('lcd.panic'), 'Panic', () => bridge.allNotesOff?.());
+  mkBtn('RND', 'Randomize Patch (Tone)', () => callbacks.onAction?.('randomize'));
 
   const syncModeButtons = () => {
     const isDrum = (bridge.getParam?.('mode.drum') ?? 0) >= 0.5;
@@ -118,7 +129,7 @@ export function mountTopLcdBar(hostEl, bridge, callbacks = {}) {
       actionsStack.replaceChildren(...[compareBtn].filter(Boolean));
       voicesSlot.replaceChildren(...[voiceLedsEl].filter(Boolean));
     },
-    sync() { syncModeButtons(); lcd?.repaint?.(); },
+    sync() { syncMenuPresets(); syncModeButtons(); lcd?.repaint?.(); },
     setLocale() {
       initBtn.textContent = t('lcd.init');
       panicBtn.textContent = t('lcd.panic');

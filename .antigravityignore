@@ -33,6 +33,7 @@ __pycache__/
 **/*.sf2
 **/*.iso
 **/*.abdrom
-captures/*.wav
+roland_mc303.abdbank
+captures/
 ExtractedBanks/
 Banks/UserImports/

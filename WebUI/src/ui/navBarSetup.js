@@ -9,15 +9,14 @@ import { t } from '../i18n/index.js';
 const UNDO_SVG = '<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 14L4 9l5-5"/><path d="M4 9h10.5a5.5 5.5 0 0 1 5.5 5.5v0a5.5 5.5 0 0 1-5.5 5.5H11"/></svg>';
 const REDO_SVG = '<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 14l5-5-5-5"/><path d="M20 9H9.5A5.5 5.5 0 0 0 4 14.5v0A5.5 5.5 0 0 0 9.5 20H13"/></svg>';
 
-export function buildMc303NavMenus() {
+export function buildMc303NavMenus({ bulkEnabled = false, isDrum = false } = {}) {
   return [
     {
       name: 'File',
       nameEs: 'Archivo',
       items: [
         { label: 'Init Patch', labelEs: 'Inicializar Patch', action: 'initPatch', shortcut: 'Ctrl+N' },
-        { label: 'Presets / SysEx', labelEs: 'Presets / SysEx', action: 'tabPresets', shortcut: 'Ctrl+B' },
-        { label: 'Bank Manager (CAS)', labelEs: 'Gestor de Bancos (CAS)...', action: 'openUnifiedBankManager' },
+        { label: 'Bank Manager (CAS)...', labelEs: 'Gestor de Bancos (CAS)...', action: 'openUnifiedBankManager', shortcut: 'Ctrl+B' },
         { separator: true },
         { label: 'Factory Reset', labelEs: 'Restaurar Fábrica', action: 'factoryReset' },
       ],
@@ -28,53 +27,64 @@ export function buildMc303NavMenus() {
       items: [
         { label: 'Undo', labelEs: 'Deshacer', action: 'undo', shortcut: 'Ctrl+Z' },
         { label: 'Redo', labelEs: 'Rehacer', action: 'redo', shortcut: 'Ctrl+Y' },
-        { separator: true },
-        { label: 'Tone', labelEs: 'Tone', action: 'tabTone', shortcut: 'Ctrl+1' },
-        { label: 'Drum Kit', labelEs: 'Drum Kit', action: 'tabDrum', shortcut: 'Ctrl+2' },
-        { label: 'Kit Overview', labelEs: 'Kit Overview', action: 'tabOverview', shortcut: 'Ctrl+3' },
+        ...(isDrum ? [
+          { separator: true },
+          { label: 'Drum Kit', labelEs: 'Drum Kit', action: 'tabDrum', shortcut: 'Ctrl+2' },
+          { label: 'Kit Overview', labelEs: 'Kit Overview', action: 'tabOverview', shortcut: 'Ctrl+3' },
+        ] : []),
         { separator: true },
         { label: 'Compare A/B', labelEs: 'Compare A/B', action: 'compare', shortcut: 'Ctrl+Shift+B' },
-        { label: 'Detect Hardware MC-303', labelEs: 'Detectar Hardware MC-303', action: 'scanHardware' },
-        { label: 'Sound Module Mode (DT1)', labelEs: 'Modo Módulo Sonido (DT1)', action: 'soundModuleMode' },
-        { label: 'Groovebox Mode (DT1)', labelEs: 'Modo Groovebox (DT1)', action: 'grooveboxMode' },
+        { label: 'Randomize Patch', labelEs: 'Aleatorizar Sonido', action: 'randomize', shortcut: 'Ctrl+Shift+R' },
+        { separator: true },
+        { label: 'Panic (All Notes Off)', labelEs: 'Panic (All Notes Off)', action: 'panic', shortcut: 'Ctrl+Q' },
+      ],
+    },
+    {
+      name: 'Tools',
+      nameEs: 'Herramientas',
+      items: [
+        { label: 'Hardware', labelEs: 'Hardware', submenu: [
+          { label: 'Detect Hardware MC-303', labelEs: 'Detectar Hardware MC-303', action: 'scanHardware' },
+          { label: 'MIDI Bulks', labelEs: 'MIDI Bulks', disabled: !bulkEnabled, submenu: [
+            { label: 'Send Bulk Dump (.syx)...', labelEs: 'Enviar Bulk Dump (.syx)...', action: 'sendBulkDump', disabled: !bulkEnabled },
+            { label: 'Receive Bulk Dump (.syx)...', labelEs: 'Recibir Bulk Dump (.syx)...', action: 'fetchBulkDump', disabled: !bulkEnabled },
+          ] },
+          { label: 'Device Modes', labelEs: 'Modo Dispositivo', submenu: [
+            { label: 'Sound Module Mode (DT1)', labelEs: 'Modo Módulo Sonido (DT1)', action: 'soundModuleMode' },
+            { label: 'Groovebox Mode (DT1)', labelEs: 'Modo Groovebox (DT1)', action: 'grooveboxMode' },
+          ] },
+        ] },
+        { separator: true },
+        { label: 'Arpeggiator (Groove)...', labelEs: 'Arpegiador (Groove)...', action: 'openArpeggiator', shortcut: 'Ctrl+Shift+A' },
+        { label: 'Chord Memory...', labelEs: 'Memoria de Acordes (Chord)...', action: 'openChordMemory', shortcut: 'Ctrl+Shift+C' },
+        { label: 'Piano Roll (Sequencer)...', labelEs: 'Piano Roll (Secuenciador)...', action: 'openPianoRoll', shortcut: 'Ctrl+P' },
+        { label: '16 Pads (MPC 4x4)...', labelEs: 'Matriz 16 Pads (MPC 4x4)...', action: 'openMpcPads', shortcut: 'Ctrl+Shift+P' },
+        { separator: true },
         { label: 'Diagnostic Probe', labelEs: 'Sonda de Diagnóstico', action: 'diagnosticProbe' },
         { label: 'Live SysEx Inspector', labelEs: 'Inspector SysEx en Vivo', action: 'sysexInspector' },
         { label: 'Performance Deck', labelEs: 'Performance Deck', action: 'perfDeck' },
         { separator: true },
         { label: 'Audio & MIDI Settings', labelEs: 'Ajustes Audio y MIDI', action: 'audioMidiSettings', shortcut: 'Ctrl+,' },
-        { label: 'Panic (All Notes Off)', labelEs: 'Panic (All Notes Off)', action: 'panic', shortcut: 'Ctrl+Q' },
       ],
     },
     {
       name: 'View',
       nameEs: 'Vista',
       items: [
-        {
-          label: 'Theme',
-          labelEs: 'Tema',
-          submenu: [
-            { label: 'Toggle Dark / Light', labelEs: 'Alternar Claro / Oscuro', action: 'togglePolarity' },
-            { separator: true },
-            ...THEME_FAMILIES.map((f) => ({ label: f.label, labelEs: f.label, action: 'setThemeFamily', value: f.family })),
-          ],
-        },
-        {
-          label: 'Language',
-          labelEs: 'Idioma',
-          submenu: [
-            { label: 'Español', labelEs: 'Español', action: 'switchLocale', value: 'es' },
-            { label: 'English', labelEs: 'English', action: 'switchLocale', value: 'en' },
-          ],
-        },
+        { label: 'Theme', labelEs: 'Tema', submenu: [
+          { label: 'Toggle Dark / Light', labelEs: 'Alternar Claro / Oscuro', action: 'togglePolarity' },
+          { separator: true },
+          ...THEME_FAMILIES.map((f) => ({ label: f.label, labelEs: f.label, action: 'setThemeFamily', value: f.family })),
+        ] },
+        { label: 'Language', labelEs: 'Idioma', submenu: [
+          { label: 'Español', labelEs: 'Español', action: 'switchLocale', value: 'es' },
+          { label: 'English', labelEs: 'English', action: 'switchLocale', value: 'en' },
+        ] },
         { separator: true },
         { label: 'Toggle Keyboard', labelEs: 'Mostrar / Ocultar Teclado', action: 'toggleKeyboard' },
       ],
     },
-    {
-      name: 'Help',
-      nameEs: 'Ayuda',
-      items: [{ label: 'About ABDRMC-303...', labelEs: 'Acerca de ABDRMC-303...', action: 'about' }],
-    },
+    { name: 'Help', nameEs: 'Ayuda', items: [{ label: 'About ABDRMC-303...', labelEs: 'Acerca de ABDRMC-303...', action: 'about' }] },
   ];
 }
 

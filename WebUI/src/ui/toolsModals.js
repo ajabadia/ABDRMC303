@@ -1,6 +1,9 @@
-import { createModalDialog } from '@abdsynths/shared/components';
+import '@abdsynths/shared/components/PerformanceDeck/performanceDeck.css';
+import { PerformanceDeck, createModalDialog } from '@abdsynths/shared/components';
+import { resolvePerformanceMap } from '@abdsynths/shared/components/performance-map';
+import { getParameterSpec } from '@abdsynths/shared/contracts/parameter-catalog';
 import { MC303_ALL_PARAM_SPECS } from '@abdsynths/shared/components/synth-engines';
-import { formatKitValue, kitNormToRaw, kitSpecToNorm } from '@abdsynths/shared/components/unit-kit';
+import { kitNormToRaw, kitSpecToNorm } from '@abdsynths/shared/components/unit-kit';
 import { t } from '../i18n/index.js';
 
 const SPEC_BY_KEY = new Map(MC303_ALL_PARAM_SPECS.map((s) => [s.key, s]));
@@ -8,9 +11,10 @@ const SPEC_BY_KEY = new Map(MC303_ALL_PARAM_SPECS.map((s) => [s.key, s]));
 export function createMc303ToolsModals(bridge) {
   let probeDialog = null;
   let sysexDialog = null;
-  let perfDialog = null;
-  let syncPerf = null;
+  let perfDeck = null;
+  let perfMap = null;
   let unsubPerf = null;
+  let unsubSysEx = null;
 
   function openDiagnosticProbe() {
     if (!probeDialog) {
@@ -71,74 +75,54 @@ export function createMc303ToolsModals(bridge) {
       const render = (entries = bridge.getSysExLog?.() || []) => {
         logEl.textContent = entries.map((e) => `[${e.ts}] ${e.dir}: ${e.hex}`).join('\n') || '---';
       };
-      bridge.onSysExTraffic?.((_entry, all) => render(all));
+      unsubSysEx = bridge.onSysExTraffic?.((_entry, all) => render(all)) || null;
       render();
       sysexDialog.body.append(bar, logEl);
     }
     sysexDialog.open();
   }
 
-  function openPerfDeck() {
-    if (!perfDialog) {
-      perfDialog = createModalDialog({ id: 'mc303-perf-dialog', badge: 'PERF', title: t('modals.perfTitle'), closeLabel: t('modals.close') });
-      const xyPad = document.createElement('div');
-      xyPad.className = 'mc303-xy-pad'; xyPad.setAttribute('role', 'application'); xyPad.setAttribute('aria-label', 'CUTOFF x RESO XY Pad');
-      const xyDot = document.createElement('div'); xyDot.className = 'mc303-xy-dot';
-      const xyLbl = document.createElement('div'); xyLbl.className = 'mc303-xy-labels'; xyLbl.textContent = 'X: CUTOFF · Y: RESO';
-      xyPad.append(xyDot, xyLbl);
-      const cutSp = SPEC_BY_KEY.get('tvf.cutoff'); const resSp = SPEC_BY_KEY.get('tvf.resonance');
-      const applyXY = (ev) => {
-        const r = xyPad.getBoundingClientRect();
-        if (r.width <= 0 || r.height <= 0) return;
-        const nx = Math.max(0, Math.min(1, (ev.clientX - r.left) / r.width));
-        const ny = Math.max(0, Math.min(1, 1 - (ev.clientY - r.top) / r.height));
-        if (cutSp) bridge.setParam?.('tvf.cutoff', kitNormToRaw(cutSp, nx));
-        if (resSp) bridge.setParam?.('tvf.resonance', kitNormToRaw(resSp, ny));
-      };
-      let dragging = false;
-      xyPad.addEventListener('pointerdown', (e) => { dragging = true; xyPad.setPointerCapture?.(e.pointerId); applyXY(e); });
-      xyPad.addEventListener('pointermove', (e) => { if (dragging) applyXY(e); });
-      xyPad.addEventListener('pointerup', () => { dragging = false; });
-
-      const grid = document.createElement('div');
-      grid.className = 'mc303-modal-grid';
-      const macros = [
-        ['CUTOFF', 'tvf.cutoff'], ['RESO', 'tvf.resonance'], ['Attack', 'tva.attack'], ['Decay', 'tva.decay'],
-        ['Release', 'tva.release'], ['Vibrato', 'lfo.depth'], ['Reverb', 'fx.reverbSend'], ['Delay', 'fx.delaySend'],
-      ];
-      const rows = macros.map(([label, key]) => {
-        const sp = SPEC_BY_KEY.get(key) || { key, min: 0, max: 1, defaultValue: 0 };
-        const wrap = document.createElement('label'); wrap.className = 'mc303-perf-row';
-        const valEl = document.createElement('span');
-        const sl = document.createElement('input');
-        sl.type = 'range'; sl.min = '0'; sl.max = '1'; sl.step = '0.005';
-        sl.addEventListener('input', () => bridge.setParam?.(key, kitNormToRaw(sp, Number(sl.value))));
-        wrap.append(document.createTextNode(label), sl, valEl);
-        grid.appendChild(wrap);
-        return { key, sp, sl, valEl };
-      });
-      syncPerf = () => {
-        rows.forEach(({ key, sp, sl, valEl }) => {
-          const raw = bridge.getParam?.(key) ?? sp.defaultValue ?? 0;
-          sl.value = String(kitSpecToNorm(sp, raw));
-          valEl.textContent = formatKitValue(sp, raw);
-        });
-        if (cutSp && resSp) {
-          const nx = kitSpecToNorm(cutSp, bridge.getParam?.('tvf.cutoff') ?? cutSp.defaultValue);
-          const ny = kitSpecToNorm(resSp, bridge.getParam?.('tvf.resonance') ?? resSp.defaultValue);
-          xyDot.style.left = `${(nx * 100).toFixed(1)}%`;
-          xyDot.style.top = `${((1 - ny) * 100).toFixed(1)}%`;
-        }
-      };
-      unsubPerf = bridge.onStateChange?.(() => syncPerf?.());
-      perfDialog.body.append(xyPad, grid);
+  function collectNormValues() {
+    const out = {};
+    for (const [key, sp] of SPEC_BY_KEY.entries()) {
+      const raw = bridge.getParam?.(key) ?? sp.defaultValue ?? 0;
+      out[key] = kitSpecToNorm(sp, raw);
     }
-    syncPerf?.();
-    perfDialog.open();
+    return out;
+  }
+
+  function openPerfDeck() {
+    const spec = getParameterSpec('mc303_synth');
+    if (!perfDeck) {
+      perfMap = resolvePerformanceMap(spec);
+      perfDeck = new PerformanceDeck(document.body, {
+        layout: 'modeless',
+        inlineEdit: true,
+        hasPinToggle: true,
+        onParamChange: (paramId, norm01) => {
+          const sp = SPEC_BY_KEY.get(paramId);
+          if (sp) bridge.setParam?.(paramId, kitNormToRaw(sp, norm01));
+          else bridge.setParam?.(paramId, norm01);
+        },
+        onMapChange: (nextMap) => { perfMap = nextMap; },
+      });
+      unsubPerf = bridge.onStateChange?.(() => {
+        if (perfDeck?.isOpen) perfDeck.setValues?.(collectNormValues());
+      });
+    }
+    perfDeck.setEngineContext({
+      badge: 'MC-303',
+      title: bridge.getPresetName?.() || 'ABDRMC-303',
+      accentColorVar: 'var(--color-accent)',
+      spec,
+      map: perfMap,
+      values: collectNormValues(),
+    });
+    perfDeck.open();
   }
 
   return {
     openDiagnosticProbe, openSysExInspector, openPerfDeck,
-    destroy() { unsubPerf?.(); probeDialog?.destroy?.(); sysexDialog?.destroy?.(); perfDialog?.destroy?.(); },
+    destroy() { unsubPerf?.(); unsubSysEx?.(); probeDialog?.destroy?.(); sysexDialog?.destroy?.(); perfDeck?.destroy?.(); },
   };
 }

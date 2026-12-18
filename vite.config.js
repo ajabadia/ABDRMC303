@@ -55,6 +55,12 @@ export default defineConfig({
         const distAssets = path.resolve(__dirname, 'WebUI', 'dist', 'assets');
         for (const rel of [
           path.join('models', 'roland-mc303.webp'),
+          path.join('fx', 'models', 'roland_jv_reverb.webp'),
+          path.join('fx', 'models', 'roland_jv_chorus.webp'),
+          path.join('fx', 'models', 'roland_gs_delay.webp'),
+          path.join('fx', 'models', 'thumbs', 'roland_jv_reverb.webp'),
+          path.join('fx', 'models', 'thumbs', 'roland_jv_chorus.webp'),
+          path.join('fx', 'models', 'thumbs', 'roland_gs_delay.webp'),
           path.join('backgrounds', 'bg_tile512.webp'),
           'bender.png',
         ]) {

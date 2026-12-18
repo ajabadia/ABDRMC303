@@ -108,7 +108,7 @@ flowchart LR
 ### `T6` — Shell WebUI Standalone Monotimbral `100vh` y Control Hardware *(Completada `[x]`)*
 - **Dependencias:** `T3`, `T5`.
 - **Archivos (`main.js < 150` L, resto `< 200` L, `0 #hex`/`rgb`):** `package.json`, `vite.config.js`, `vitest.config.js`, `WebUI/contracts/bridge-protocol.json`, `WebUI/index.html`, `WebUI/src/styles/mc303-standalone.css`, `WebUI/src/main.js`, `WebUI/src/bridge/mc303Bridge.js` (`INT/EXT/A+B` + Canal 10 para Drums en `EXT/A+B` + `Sound Module Mode` SysEx DT1), `WebUI/src/wasm/mc303Worklet.js`, `WebUI/src/ui/{navBarSetup,topLcdBar,drawerSetup,bankSetup,toolsModals,keyboardMount}.js`, `WebUI/src/i18n/{es,en,index}.js`, `tests/{accessibility,i18n}.test.js`. Fix en `Mc303EnginePanel.js` (`gatePill.pillEl`).
-- **DoD:** `npx vitest run tests/accessibility.test.js tests/i18n.test.js` (`6/6`), `ABDShared` (`mc303EnginePanel.test.js` + `q2-guard-test.test.js` `6/6`), `npx vite build` y `verify_embedded_bundle.mjs` sobre `build-dry\Release\ABDRMC303.exe` en verde.
+- **DoD:** `npx vitest run` (`9/9`: `accessibility`, `i18n`, `midiMapping`), `ABDShared` (`mc303EnginePanel.test.js` + `q2-guard-test.test.js` `6/6`), `npx vite build` y `verify_embedded_bundle.mjs` sobre `build-dry\Release\ABDRMC303.exe` en verde.
 
 ### `T7` — QA, Seguridad, CI y `pluginval` Nivel 10 *(Completada `[x]`)*
 - **Dependencias:** `T6`.
@@ -127,3 +127,6 @@ flowchart LR
 - **Dependencias:** `T0.2`, `T5`, `T7`.
 - **Acciones:** Ejecutar `audiolab_run_manifest` (`manifest_mc303_validation.json`) comparando `audiolab_capture_hardware` vs `audiolab_render_vst3` (presets, TVF `cutoff <= 3%` / `reso <= 5%`, envolventes `<= 10%`, LFO `<= 3%`, Reverb/Chorus/3-Tap Delay `<= 5%`).
 - **DoD:** Informe de regresión archivado dentro de tolerancias Clean-Room.
+
+## Pendiente / Mejoras de Distribución
+- [ ] Configurar un directorio de trabajo (`workingDirectory` / `Banks/`) persistente y/o embeber `roland_mc303.abdbank` en el compilado (Standalone/VST3) para garantizar distribución autónoma sin rutas externas.

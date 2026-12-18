@@ -1,6 +1,6 @@
 # HANDOFF — ABDRMC-303 (`mc303_synth` / `ABDRMC303`)
 
-> **Fecha:** `2026-12-14` · **Versión:** `0.1.0` · **Estado:** Fase Previa y todo **`Track S` (`T1..T7`)** completado (`pluginval` Nivel 10 `SUCCESS`); listo para **`Track H` (`T0.1..T0.3`)** y **`T8`** (validación Hardware-vs-Plugin con `ABDAudioLab`).
+> **Fecha:** `2026-12-15` · **Versión:** `0.1.0` · **Estado:** Fase Previa y todo **`Track S` (`T1..T7`)** completado (`pluginval` Nivel 10 `SUCCESS`), con control CC/NRPN/SysEx completo y pulido UI/UX; listo para **`Track H` (`T0.1..T0.3`)** y **`T8`** (validación Hardware-vs-Plugin con `ABDAudioLab`).
 
 ---
 
@@ -55,6 +55,12 @@
 - **QA, Seguridad y `pluginval` Nivel 10 (`T7` completada):**
   - `docs/Acta_T7.5.md` generada con todas las evidencias.
   - **Verificación:** `security_scan.mjs` (`0 violations`), `verify_embedded_bundle.mjs` (`5,756,928` bytes), `dumpbin /DEPENDENTS` (`0 % JUCE`, solo DLLs de sistema Windows) y `pluginval.exe --strictness-level 10 --skip-gui-tests` sobre `ABDRMC303.vst3` -> **SUCCESS**.
+- **Ajustes post-`T7` (FX, Control Bidireccional y Pulido UI/UX):**
+  - **DSP y FX (`ABDShared::Mc303Synth`):** gating por bus + reset en transición para Reverb/Chorus/Delay cuando los envíos están a `0`, mapeo unipolar de `fx.delayFeedback`, deserialización JSON completa (incl. `drum.<n>.*` y `tva.t2/l1/l2`), conexión de `tva.panKeyfollow`, `lfo.bpmSync` (calculado una vez por bloque), `p2.pitchAttack`/`p2.pitchDecay`, `drum.<n>.wave` en fallback VA, `processSysEx` GS/MC-303 DT1 y `NRPN 24` RT-safe (0 allocs).
+  - **Puente DAW y Salida Hardware:** `Mc303ParamBridge.h` con escalado `0..127` ↔ dominio físico para los 9 `drum.pad*` y `fx.reverbTime`/`fx.delayTime`; `mc303HardwareMidiOut.js` dirigido por contrato (`CC`, `NRPN`, `SysEx DT1`) + autoconexión en `mc303HardwareDiscovery.js`.
+  - **UI/UX (`ABDRMC303` + `ABDShared`):** `Performance Deck` con XY Pad (`CUTOFF × RESO`), `Diagnostic Probe` segmentado, menú LCD editable, `MIDI Auto` conectado al teclado, pestaña `P1+P2`, `Partial On` en avanzados, `VIBRATO LFO & VOICE` como 3ª caja superior, ancho completo y elevación visual en `unit-kit.css`/`knob-slider.css`.
+  - **Verificación actual:** `ABDShared_Mc303Engine_Tests` (1/1), `Mc303PluginAdapterTests` (1/1), `ABDRMC303` Vitest (`9/9` incl. `tests/midiMapping.test.js`), `wasm/build_wasm.bat`, `npx vite build` y `build-dry` (`CLAP`, `VST3`, `VST2`, `Standalone`) en verde.
+  - **Repositorios:** `.gitignore` y `.antigravityignore` creados en `ABDRMC303/`.
 
 ## 2. Cómo retomar el trabajo sin bloqueos
 1. **Todo `Track S` (`T1..T7`) está terminado:** ya puedes probar **`ABDRMC303\start.bat`** (navegador WASM) y **`ABDRMC303\build-dry\Release\ABDRMC303.exe`** (standalone nativo), además de **`ABDRMC303.vst3`** / **`ABDRMC303.clap`** / **`ABDRMC303.dll`**.

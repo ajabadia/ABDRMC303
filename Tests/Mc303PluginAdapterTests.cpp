@@ -6,6 +6,7 @@ ABD_INSTALL_GLOBAL_RT_NEW_HOOKS()
 #include <array>
 #include <cmath>
 #include <cstdio>
+#include <cstdlib>
 #include <fstream>
 #include <sstream>
 #include <string>
@@ -28,6 +29,14 @@ std::string readFileText(const char* path)
     std::ostringstream os;
     os << ifs.rdbuf();
     return os.str();
+}
+
+float jsonNumber(const std::string& json, const std::string& field)
+{
+    const std::string needle = "\"" + field + "\":";
+    const auto pos = json.find(needle);
+    if (pos == std::string::npos) return -1e9f;
+    return std::strtof(json.c_str() + pos + needle.size(), nullptr);
 }
 } // namespace
 
@@ -61,22 +70,63 @@ int main()
     check(std::fabs(adapter->getParamByIndex(23u) - 80.0f) < 1.5f, "DAW roundtrip preserves tvf.cutoff");
     check(std::fabs(adapter->getParamByIndex(24u) - 64.0f) < 1.5f, "DAW roundtrip preserves tvf.resonance");
 
-    // DAW scaling for fx.* and drum.pad* + inbound SysEx DT1 via handleRawMidi
-    float engineVal = 0.0f;
-    adapter->setParamByIndex(66u, 64.0f); // fx.reverbTime -> ~0.504
-    check(adapter->getParamByKey("fx.reverbTime", engineVal) && std::fabs(engineVal - 0.504f) < 0.02f, "DAW fx.reverbTime scales 0..127 -> 0..1");
-    adapter->setParamByIndex(69u, 64.0f); // fx.delayTime -> ~504 ms
-    check(adapter->getParamByKey("fx.delayTime", engineVal) && engineVal > 450.0f && engineVal < 550.0f, "DAW fx.delayTime scales 0..127 -> ms");
-    adapter->setParamByIndex(74u, 64.0f); // drum.padPitch -> 0 st
-    check(adapter->getParamByKey("drum.padPitch", engineVal) && std::fabs(engineVal) < 0.01f, "DAW drum.padPitch 64 -> 0 st");
-    adapter->setParamByIndex(82u, 127.0f); // drum.padCutoff -> 20000 Hz
-    check(adapter->getParamByKey("drum.padCutoff", engineVal) && engineVal > 19000.0f, "DAW drum.padCutoff 127 -> 20000 Hz");
+    // Registry-space RPC/state roundtrip (registryToEngine on set, engineToRegistry on get/state)
+    float regVal = 0.0f;
+    adapter->setParamByIndex(66u, 64.0f); // fx.reverbTime
+    check(adapter->getParamByKey("fx.reverbTime", regVal) && std::fabs(regVal - 64.0f) < 0.5f, "getParamByKey returns registry units for fx.reverbTime");
+    adapter->setParamByIndex(69u, 64.0f); // fx.delayTime
+    check(adapter->getParamByKey("fx.delayTime", regVal) && std::fabs(regVal - 64.0f) < 0.5f, "getParamByKey returns registry units for fx.delayTime");
+    adapter->setParamByIndex(74u, 64.0f); // drum.padPitch
+    check(adapter->getParamByKey("drum.padPitch", regVal) && std::fabs(regVal - 64.0f) < 0.5f, "getParamByKey returns registry units for drum.padPitch");
+    adapter->setParamByIndex(82u, 64.0f); // drum.padCutoff
+    check(adapter->getParamByKey("drum.padCutoff", regVal) && std::fabs(regVal - 64.0f) < 0.5f, "getParamByKey returns registry units for drum.padCutoff");
+
+    check(adapter->handleCustomBridgeCall("setParamByKey", "{\"key\":\"tvf.cutoff\",\"value\":108}") == "{\"ok\":true}", "RPC setParamByKey tvf.cutoff succeeds");
+    check(adapter->handleCustomBridgeCall("setParamByKey", "{\"key\":\"drum.padPitch\",\"value\":70}") == "{\"ok\":true}", "RPC setParamByKey drum.padPitch succeeds");
+    const std::string rpcGetCutoff = adapter->handleCustomBridgeCall("getParamByKey", "{\"key\":\"tvf.cutoff\"}");
+    check(std::fabs(jsonNumber(rpcGetCutoff, "value") - 108.0f) < 0.5f, "RPC getParamByKey converts engine TVF cutoff back to registry");
+    const std::string rpcGetPitch = adapter->handleCustomBridgeCall("getParamByKey", "{\"key\":\"drum.padPitch\"}");
+    check(std::fabs(jsonNumber(rpcGetPitch, "value") - 70.0f) < 0.5f, "RPC getParamByKey converts engine drum pitch back to registry");
+    check(adapter->getParamByKey("tvf.cutoff", regVal) && std::fabs(regVal - 108.0f) < 0.5f, "setParamByKey RPC stores registry value");
+
+    const std::string rpcState = adapter->serializeStateJson();
+    check(std::fabs(jsonNumber(rpcState, "tvf.cutoff") - 108.0f) < 0.5f, "serializeStateJson emits tvf.cutoff in registry units");
+    check(std::fabs(jsonNumber(rpcState, "drum.padPitch") - 70.0f) < 0.5f, "serializeStateJson emits drum.padPitch in registry units");
+    check(std::fabs(jsonNumber(adapter->handleCustomBridgeCall("getStateJson", "{}"), "tvf.cutoff") - 108.0f) < 0.5f, "RPC getStateJson emits registry units");
+
+    (void)adapter->handleCustomBridgeCall("setParamByKey", "{\"key\":\"tvf.cutoff\",\"value\":20}");
+    check(adapter->deserializeStateJson(rpcState), "deserializeStateJson accepts registry flat state");
+    check(adapter->getParamByKey("tvf.cutoff", regVal) && std::fabs(regVal - 108.0f) < 0.5f, "registry state roundtrip preserves tvf.cutoff");
+    check(adapter->getParamByKey("drum.padPitch", regVal) && std::fabs(regVal - 70.0f) < 0.5f, "registry state roundtrip preserves drum.padPitch");
+    check(adapter->handleCustomBridgeCall("setStateJson", R"({"stateJson":"{\"tvf.cutoff\":55,\"drum.padPitch\":60}"})") == "{\"ok\":true}", "RPC setStateJson accepts registry flat state");
+    check(adapter->getParamByKey("tvf.cutoff", regVal) && std::fabs(regVal - 55.0f) < 0.5f, "RPC setStateJson converts tvf.cutoff to engine");
+    check(adapter->getParamByKey("drum.padPitch", regVal) && std::fabs(regVal - 60.0f) < 0.5f, "RPC setStateJson converts drum.padPitch to engine");
+
+    // Drum per-note fields and selectedNote survive serialization (A3).
+    (void)adapter->setParamByKey("mode.drum", 1.0f);
+    (void)adapter->setParamByKey("drum.selectedNote", 42.0f);
+    (void)adapter->setParamByKey("drum.42.muteGroup", 1.0f);
+    (void)adapter->setParamByKey("drum.42.cutoff", 1234.0f);
+    (void)adapter->setParamByKey("drum.42.wave", 7.0f);
+    (void)adapter->setParamByKey("drum.42.decay", 500.0f);
+    const std::string drumState = adapter->serializeStateJson();
+    check(std::fabs(jsonNumber(drumState, "drum.selectedNote") - 42.0f) < 0.5f, "state persists drum.selectedNote");
+    check(std::fabs(jsonNumber(drumState, "drum.42.cutoff") - 1234.0f) < 1.0f, "state persists drum pad cutoff");
+    check(std::fabs(jsonNumber(drumState, "drum.42.wave") - 7.0f) < 0.5f, "state persists drum pad wave");
+    check(std::fabs(jsonNumber(drumState, "drum.42.decay") - 500.0f) < 1.0f, "state persists drum pad decay");
+    (void)adapter->setParamByKey("drum.42.cutoff", 20000.0f);
+    check(adapter->deserializeStateJson(drumState), "deserializeStateJson accepts drum state");
+    float drumVal = 0.0f;
+    check(adapter->getParamByKey("drum.42.cutoff", drumVal) && std::fabs(drumVal - 1234.0f) < 1.0f, "drum state roundtrip preserves pad cutoff");
+    check(adapter->getParamByKey("drum.selectedNote", drumVal) && std::fabs(drumVal - 42.0f) < 0.5f, "drum state roundtrip preserves selectedNote");
+
     const std::array<std::uint8_t, 11> syxRev {{ 0xF0u, 0x41u, 0x10u, 0x42u, 0x12u, 0x40u, 0x01u, 0x30u, 0x04u, 0x0Bu, 0xF7u }};
     adapter->handleRawMidi(syxRev.data(), syxRev.size());
-    check(adapter->getParamByKey("fx.reverbMacro", engineVal) && std::fabs(engineVal - 4.0f) < 0.01f, "handleRawMidi routes GS SysEx DT1 to engine");
+    check(adapter->getParamByKey("fx.reverbMacro", regVal) && std::fabs(regVal - 4.0f) < 0.01f, "handleRawMidi routes GS SysEx DT1 to engine");
 
     const std::string golden = readFileText(MC303_GOLDEN_STATE_V1);
     check(!golden.empty() && adapter->deserializeStateJson(golden), "loads Tests/state/v1/golden_init_state.json");
+    check(adapter->getParamByKey("tvf.cutoff", regVal) && std::fabs(regVal - 106.07f) < 0.5f, "legacy golden state maps engine cutoff to registry units");
 
     // processBlockBypassed outputs silence
     std::array<float, 128> outL {}, outR {};
@@ -99,15 +149,35 @@ int main()
     const std::string tel = adapter->getTelemetryJson();
     check(tel.find("\"scope\":[") != std::string::npos, "getTelemetryJson includes scope tap samples");
 
-    // RT zero-allocation guard
+    // Native UI keyboard RPC: noteOn/noteOff/allNotesOff reach the engine queue.
+    (void)adapter->setParamByKey("mode.drum", 0.0f);
+    check(adapter->handleCustomBridgeCall("noteOn", "{\"note\":60,\"velocity\":0.9}") == "{\"ok\":true}", "RPC noteOn accepted");
+    float notePeak = 0.0f;
+    for (int b = 0; b < 4; ++b)
+    {
+        outL.fill(0.0f);
+        outR.fill(0.0f);
+        (void)adapter->renderBlock(outL.data(), outR.data(), 128);
+        for (int i = 0; i < 128; ++i) notePeak = std::max(notePeak, std::fabs(outL[i]));
+    }
+    const std::string noteTel = adapter->getTelemetryJson();
+    check(jsonNumber(noteTel, "activeVoices") > 0.0f, "RPC noteOn starts an engine voice");
+    check(notePeak > 0.001f, "RPC noteOn produces audio from engine");
+    check(adapter->handleCustomBridgeCall("noteOff", "{\"note\":60}") == "{\"ok\":true}", "RPC noteOff accepted");
+    check(adapter->handleCustomBridgeCall("allNotesOff", "{}") == "{\"ok\":true}", "RPC allNotesOff accepted");
+    (void)adapter->renderBlock(outL.data(), outR.data(), 128);
+
+    // RT zero-allocation guard (including Program Change)
     {
         abd::testing::RtAllocationGuard rtGuard;
         adapter->noteOn(60, 0.9f);
         adapter->setParamByIndex(23u, 90.0f);
+        const std::array<std::uint8_t, 2> pcMsg {{ 0xC0u, 0x02u }};
+        adapter->handleRawMidi(pcMsg.data(), pcMsg.size());
         (void)adapter->renderBlock(outL.data(), outR.data(), 128);
         adapter->noteOff(60);
         adapter->allNotesOff();
-        check(rtGuard.isZeroAlloc(), "0 heap allocations on RT noteOn/param/renderBlock/noteOff");
+        check(rtGuard.isZeroAlloc(), "0 heap allocations on RT noteOn/param/ProgramChange/renderBlock/noteOff");
     }
 
     std::printf("Passed: %d, Failed: %d\n", gPassed, gFailed);

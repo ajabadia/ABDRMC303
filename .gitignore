@@ -36,7 +36,8 @@ node_modules/
 *.sf2
 *.iso
 *.abdrom
-captures/*.wav
+roland_mc303.abdbank
+captures/
 roms/
 ExtractedBanks/
 Banks/

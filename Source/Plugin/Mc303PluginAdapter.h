@@ -17,6 +17,7 @@
 #include <atomic>
 #include <cstddef>
 #include <cstdint>
+#include <mutex>
 #include <string>
 #include <string_view>
 
@@ -34,9 +35,10 @@ namespace abd::mc303::plugin
 
 struct UiCommand
 {
-    int type { 0 }; // 2=allNotesOff, 3=pitchBend, 4=modWheel, 5=sustainPedal, 6=tempoBpm
+    int type { 0 }; // 0=noteOn, 1=noteOff, 2=allNotesOff, 3=pitchBend, 4=modWheel, 5=sustainPedal, 6=tempoBpm
     float value { 0.0f };
     bool down { false };
+    int note { 60 };
 };
 
 class Abdrmc303PluginEngine final : public abd::plugin::PluginEngineBase
@@ -92,10 +94,13 @@ public:
 
     std::string handleCustomBridgeCall(std::string_view method, std::string_view argsJson) override;
     [[nodiscard]] std::string getTelemetryJson() const override;
+    bool bootstrapWorkspaceAndMountBank();
 
     void syncStoreFromEngine() noexcept;
 
 private:
+    void applyPendingProgramChangeLocked() noexcept;
+
     double sampleRate_ { 48000.0 };
     int midiChannel_ { 0 };
     abd::synth::mc303::Mc303SoundEngine engine_;
@@ -106,8 +111,13 @@ private:
     abd::plugin::SpscQueue<UiCommand, 256> uiCmdQueue_;
     std::atomic<float> peakL_ { 0.0f };
     std::atomic<float> peakR_ { 0.0f };
+    std::atomic<int> activeVoices_ { 0 };
+    std::atomic<std::uint32_t> voiceMask_ { 0u };
+    std::atomic<bool> drumMode_ { false };
+    std::atomic<bool> bankMounted_ { false };
     std::array<float, kScopeSize> scopeRing_ {};
     std::atomic<std::uint32_t> scopeWritePos_ { 0u };
+    mutable std::mutex engineMutex_;
 };
 
 } // namespace abd::mc303::plugin
