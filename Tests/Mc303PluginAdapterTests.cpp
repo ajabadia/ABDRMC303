@@ -120,6 +120,14 @@ int main()
     check(adapter->getParamByKey("drum.42.cutoff", drumVal) && std::fabs(drumVal - 1234.0f) < 1.0f, "drum state roundtrip preserves pad cutoff");
     check(adapter->getParamByKey("drum.selectedNote", drumVal) && std::fabs(drumVal - 42.0f) < 0.5f, "drum state roundtrip preserves selectedNote");
 
+    // Engine-domain RPC path (used by WebUI): physical values, no registry conversion.
+    check(adapter->handleCustomBridgeCall("setEngineParamByKey", "{\"key\":\"tvf.cutoff\",\"value\":1234}") == "{\"ok\":true}", "engine RPC setEngineParamByKey tvf.cutoff accepts Hz");
+    const std::string engCutoff = adapter->handleCustomBridgeCall("getEngineStateJson", "{}");
+    check(std::fabs(jsonNumber(engCutoff, "tvf.cutoff") - 1234.0f) < 2.0f, "engine RPC getEngineStateJson emits tvf.cutoff in Hz");
+    check(adapter->getParamByKey("tvf.cutoff", regVal) && std::fabs(regVal - 108.0f) > 1.0f, "engine RPC cutoff converts to registry 0..127 on the adaptador side");
+    check(adapter->handleCustomBridgeCall("setEngineStateJson", "{\"stateJson\":\"{\\\"tvf.cutoff\\\":800}\"}") == "{\"ok\":true}", "engine RPC setEngineStateJson accepts Hz state");
+    check(adapter->getParamByKey("tvf.cutoff", regVal) && regVal > 0.0f && regVal < 127.0f, "engine RPC state set keeps registry value in range");
+
     const std::array<std::uint8_t, 11> syxRev {{ 0xF0u, 0x41u, 0x10u, 0x42u, 0x12u, 0x40u, 0x01u, 0x30u, 0x04u, 0x0Bu, 0xF7u }};
     adapter->handleRawMidi(syxRev.data(), syxRev.size());
     check(adapter->getParamByKey("fx.reverbMacro", regVal) && std::fabs(regVal - 4.0f) < 0.01f, "handleRawMidi routes GS SysEx DT1 to engine");
@@ -127,6 +135,32 @@ int main()
     const std::string golden = readFileText(MC303_GOLDEN_STATE_V1);
     check(!golden.empty() && adapter->deserializeStateJson(golden), "loads Tests/state/v1/golden_init_state.json");
     check(adapter->getParamByKey("tvf.cutoff", regVal) && std::fabs(regVal - 106.07f) < 0.5f, "legacy golden state maps engine cutoff to registry units");
+
+    // Drum contract: drum.padX (registry units, selected note) and drum.<n>.x (engine units) must agree.
+    (void)adapter->setParamByKey("drum.selectedNote", 42.0f);
+    (void)adapter->setParamByKey("drum.padCutoff", 64.0f);
+    const float expectedCutoffHz = 20.0f * std::pow(1000.0f, 64.0f / 127.0f);
+    check(std::fabs(jsonNumber(adapter->serializeStateJson(), "drum.42.cutoff") - expectedCutoffHz) < 2.0f,
+          "drum.padCutoff 64 maps to drum.42.cutoff in Hz");
+    (void)adapter->handleCustomBridgeCall("setEngineParamByKey", "{\"key\":\"drum.42.cutoff\",\"value\":" + std::to_string(expectedCutoffHz) + "}");
+    check(adapter->getParamByKey("drum.padCutoff", regVal) && std::fabs(regVal - 64.0f) < 0.5f,
+          "drum.42.cutoff in Hz reads back as drum.padCutoff 64");
+
+    (void)adapter->setParamByKey("drum.padPitch", 70.0f);
+    check(std::fabs(jsonNumber(adapter->serializeStateJson(), "drum.42.pitch") - 6.0f) < 0.5f,
+          "drum.padPitch 70 maps to drum.42.pitch 6 st");
+    (void)adapter->handleCustomBridgeCall("setEngineParamByKey", "{\"key\":\"drum.42.pitch\",\"value\":-12}");
+    check(adapter->getParamByKey("drum.padPitch", regVal) && std::fabs(regVal - 52.0f) < 0.5f,
+          "drum.42.pitch -12 reads back as drum.padPitch 52");
+
+    (void)adapter->setParamByKey("drum.padWave", 300.0f);
+    check(adapter->getParamByKey("drum.padWave", regVal) && std::fabs(regVal - 127.0f) < 0.5f,
+          "drum.padWave clamps to kit slot 127");
+    check(adapter->getParamByKey("drum.42.wave", regVal) && std::fabs(regVal - 127.0f) < 0.5f,
+          "drum.42.wave matches drum.padWave clamp");
+    (void)adapter->handleCustomBridgeCall("setEngineParamByKey", "{\"key\":\"drum.42.wave\",\"value\":9}");
+    check(adapter->getParamByKey("drum.padWave", regVal) && std::fabs(regVal - 9.0f) < 0.5f,
+          "drum.42.wave 9 reads back as drum.padWave 9");
 
     // processBlockBypassed outputs silence
     std::array<float, 128> outL {}, outR {};
@@ -166,6 +200,39 @@ int main()
     check(adapter->handleCustomBridgeCall("noteOff", "{\"note\":60}") == "{\"ok\":true}", "RPC noteOff accepted");
     check(adapter->handleCustomBridgeCall("allNotesOff", "{}") == "{\"ok\":true}", "RPC allNotesOff accepted");
     (void)adapter->renderBlock(outL.data(), outR.data(), 128);
+
+    // Verify MIDI Pitch Bend survives per-block host setTransportContext (BUG-5 variant)
+    auto measurePitchHz = [&](bool bendUp) {
+        adapter->allNotesOff();
+        adapter->reset();
+        (void)adapter->loadFactoryPreset(0);
+        (void)adapter->setParamByKey("mode.drum", 0.0f);
+        (void)adapter->setEngineParamByKey("voice.bendRange", 7.0f);
+        (void)adapter->setEngineParamByKey("lfo.depth", 0.0f);
+        (void)adapter->setEngineParamByKey("fx.reverbSend", 0.0f);
+        (void)adapter->setEngineParamByKey("fx.chorusSend", 0.0f);
+        (void)adapter->setEngineParamByKey("fx.delaySend", 0.0f);
+        (void)adapter->setEngineParamByKey("p1.vaWave", 0.0f);
+        (void)adapter->setEngineParamByKey("p2.enabled", 0.0f);
+        (void)adapter->setEngineParamByKey("tvf.cutoff", 400.0f);
+        (void)adapter->setEngineParamByKey("tvf.envDepth", 0.0f);
+        adapter->noteOn(60, 0.9f);
+        if (bendUp) {
+            const std::array<std::uint8_t, 3> pb {{ 0xE0u, 0x7Fu, 0x7Fu }};
+            adapter->handleRawMidi(pb.data(), pb.size());
+        }
+        int zc = 0; float prev = 0.0f;
+        for (int b = 0; b < 32; ++b) {
+            adapter->setTransportContext(abd::engines::EngineTransportContext { 120.0, 0.0f, 0.0f, 0.0f, 0.0f });
+            (void)adapter->renderBlock(outL.data(), outR.data(), 128);
+            if (b >= 8) for (int i = 0; i < 128; ++i) { if (prev <= 0.0f && outL[i] > 0.0f) ++zc; prev = outL[i]; }
+        }
+        return static_cast<double>(zc) * 48000.0 / (24.0 * 128.0);
+    };
+    const double mcBaseHz = measurePitchHz(false);
+    const double mcBendHz = measurePitchHz(true);
+    check(mcBaseHz > 200.0 && mcBendHz > mcBaseHz * 1.45 && mcBendHz < mcBaseHz * 1.55,
+          "MIDI Pitch Bend +7st survives per-block host setTransportContext");
 
     // RT zero-allocation guard (including Program Change)
     {
