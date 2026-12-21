@@ -47,8 +47,8 @@ export function createMc303HardwareDiscovery(bridge) {
   function setHardwareMode(mode) {
     hardwareMode = mode === 'groovebox' ? 'groovebox' : 'sound_module';
     const msg = buildMc303ModeSysEx(hardwareMode, status.deviceId || 0x10);
-    if (status.outPortIndex > 0) discovery.sendRaw(status.outPortIndex, msg);
-    bridge?.sendHardwareSysEx?.(msg);
+    if (status.outPortIndex > 0) bridge?.sendHardwareSysEx?.(msg);
+    else bridge?.recordSysEx?.('TX', Array.from(msg, (b) => b.toString(16).padStart(2, '0').toUpperCase()).join(' '));
     emit();
     return msg;
   }

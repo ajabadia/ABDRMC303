@@ -20,6 +20,7 @@
 #include <mutex>
 #include <string>
 #include <string_view>
+#include <type_traits>
 
 namespace abd::mc303::plugin
 {
@@ -40,6 +41,7 @@ struct UiCommand
     bool down { false };
     int note { 60 };
 };
+static_assert(std::is_trivially_copyable_v<UiCommand>);
 
 class Abdrmc303PluginEngine final : public abd::plugin::PluginEngineBase
 {
@@ -103,12 +105,17 @@ public:
 
 private:
     void applyPendingProgramChangeLocked() noexcept;
+    void updateCachedPresetNameLocked();
+    [[nodiscard]] bool isAllowedBankFilePath(std::string_view rawPath) const;
 
     double sampleRate_ { 48000.0 };
+    std::atomic<double> sampleRateAtomic_ { 48000.0 };
     int midiChannel_ { 0 };
     abd::synth::mc303::Mc303SoundEngine engine_;
     std::array<abd::plugin::ParamDescriptor, kParamCount> descriptors_ {};
     abd::synth::FlatParamStore<kParamCount> paramStore_ {};
+    std::array<std::atomic<bool>, kParamCount> dirtyParams_ {};
+    std::atomic<bool> hasDirtyParams_ { false };
     abd::plugin::ParamGroupRegistry groups_ {};
     abd::synth::DiagnosticSignalProbe probe_ {};
     abd::plugin::SpscQueue<UiCommand, 256> uiCmdQueue_;
@@ -120,6 +127,8 @@ private:
     std::atomic<bool> bankMounted_ { false };
     std::array<float, kScopeSize> scopeRing_ {};
     std::atomic<std::uint32_t> scopeWritePos_ { 0u };
+    mutable std::mutex presetNameMutex_;
+    std::string cachedPresetName_ { "Init Acid Saw" };
     mutable std::mutex engineMutex_;
 };
 

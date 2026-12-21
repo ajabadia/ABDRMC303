@@ -1,92 +1,77 @@
 import '@abdsynths/shared/components/PerformanceDeck/performanceDeck.css';
-import { PerformanceDeck, createModalDialog } from '@abdsynths/shared/components';
+import { PerformanceDeck } from '@abdsynths/shared/components/PerformanceDeck/performanceDeck.js';
 import { resolvePerformanceMap } from '@abdsynths/shared/components/performance-map';
+import { createDiagnosticProbeModal } from '@abdsynths/shared/diagnostic-probe';
+import { LiveSysExInspector } from '@abdsynths/shared/components/live-sysex-inspector';
 import { getParameterSpec } from '@abdsynths/shared/contracts/parameter-catalog';
-import { MC303_ALL_PARAM_SPECS } from '@abdsynths/shared/components/synth-engines';
+import { MC303_ALL_PARAM_SPECS } from '@abdsynths/shared/components/SynthEngines/Mc303/mc303Blocks.js';
 import { kitNormToRaw, kitSpecToNorm } from '@abdsynths/shared/components/unit-kit';
-import { t } from '../i18n/index.js';
+import { getLocale, t } from '../i18n/index.js';
 
 const SPEC_BY_KEY = new Map(MC303_ALL_PARAM_SPECS.map((s) => [s.key, s]));
 
+function hexToBytes(hex = '') {
+  const parts = String(hex).trim().split(/\s+/).filter(Boolean);
+  return new Uint8Array(parts.map((h) => Number.parseInt(h, 16) & 0xff));
+}
+
 export function createMc303ToolsModals(bridge) {
-  let probeDialog = null;
-  let sysexDialog = null;
+  let probeModal = null;
+  let sysexInspector = null;
   let perfDeck = null;
   let perfMap = null;
   let unsubPerf = null;
   let unsubSysEx = null;
 
   function openDiagnosticProbe() {
-    if (!probeDialog) {
-      probeDialog = createModalDialog({ id: 'mc303-probe-dialog', badge: 'PROBE', title: t('modals.probeTitle'), closeLabel: t('modals.close') });
-      const body = document.createElement('div');
-      body.className = 'mc303-modal-grid';
-      let enabled = false; let freqHz = 440; let level = 0.25; let waveform = 0;
-      const toggle = document.createElement('button');
-      toggle.type = 'button'; toggle.className = 'abd-engine-btn';
-      const wfGroup = document.createElement('div');
-      wfGroup.className = 'mc303-route-group'; wfGroup.setAttribute('role', 'group'); wfGroup.setAttribute('aria-label', 'Waveform');
-      const wfBtns = ['Sine', 'Saw', 'WhiteNoise', 'Impulse 1Hz'].map((name, idx) => {
-        const b = document.createElement('button');
-        b.type = 'button'; b.className = 'mc303-route-btn'; b.textContent = name;
-        b.addEventListener('click', () => { waveform = idx; sync(); });
-        wfGroup.appendChild(b);
-        return b;
+    if (!probeModal) {
+      probeModal = createDiagnosticProbeModal({
+        locale: getLocale(),
+        modal: false,
+        selectionMode: 'single',
+        destinations: [{ id: 1, label: 'Post Master (440 Hz)', hint: 'RT signal injection' }],
+        initialVolume: 0.25,
+        frequencyHz: 440,
+        onChange: (p) => {
+          void bridge.setDiagnosticProbe?.({
+            enabled: p.enabledIds.length > 0, freqHz: p.frequencyHz, level: p.volume, waveform: p.waveform,
+          });
+        },
+        onClose: (p) => {
+          if (p?.enabledIds?.length) probeModal?.disableAll?.();
+          void bridge.setDiagnosticProbe?.({ enabled: false });
+        },
       });
-      const freqIn = document.createElement('input');
-      freqIn.type = 'number'; freqIn.min = '20'; freqIn.max = '20000'; freqIn.value = '440'; freqIn.setAttribute('aria-label', 'Frequency Hz');
-      freqIn.addEventListener('change', () => { freqHz = Math.max(20, Math.min(20000, Number(freqIn.value) || 440)); sync(); });
-      const lvlWrap = document.createElement('label');
-      lvlWrap.className = 'mc303-perf-row';
-      const lvlVal = document.createElement('span');
-      const lvlSl = document.createElement('input');
-      lvlSl.type = 'range'; lvlSl.min = '0'; lvlSl.max = '1'; lvlSl.step = '0.01'; lvlSl.value = '0.25';
-      lvlSl.addEventListener('input', () => { level = Number(lvlSl.value) || 0; sync(); });
-      lvlWrap.append(document.createTextNode('Level'), lvlSl, lvlVal);
-      const sync = () => {
-        toggle.textContent = `${t('modals.probeEnable')}: ${enabled ? 'ON' : 'OFF'}`;
-        toggle.setAttribute('aria-pressed', String(enabled));
-        wfBtns.forEach((b, i) => b.setAttribute('aria-pressed', String(i === waveform)));
-        lvlVal.textContent = `${Math.round(level * 100)}%`;
-        void bridge.setDiagnosticProbe?.({ enabled, freqHz, level, waveform });
-      };
-      toggle.addEventListener('click', () => { enabled = !enabled; sync(); });
-      body.append(toggle, wfGroup, freqIn, lvlWrap);
-      probeDialog.body.appendChild(body);
-      sync();
     }
-    probeDialog.open();
+    probeModal.open({ locale: getLocale() });
   }
 
-  function openSysExInspector() {
-    if (!sysexDialog) {
-      sysexDialog = createModalDialog({ id: 'mc303-sysex-dialog', badge: 'SYSEX', title: t('modals.sysexTitle'), closeLabel: t('modals.close') });
-      const bar = document.createElement('div');
-      bar.className = 'mc303-lcd-actions';
-      const sendBtn = document.createElement('button');
-      sendBtn.type = 'button'; sendBtn.className = 'abd-engine-btn'; sendBtn.textContent = t('modals.sysexSendMode');
-      sendBtn.addEventListener('click', () => { bridge.sendSoundModuleModeSysEx?.(); });
-      const clrBtn = document.createElement('button');
-      clrBtn.type = 'button'; clrBtn.className = 'abd-engine-btn'; clrBtn.textContent = t('modals.sysexClear');
-      clrBtn.addEventListener('click', () => { bridge.clearSysExLog?.(); });
-      bar.append(sendBtn, clrBtn);
-      const logEl = document.createElement('pre');
-      logEl.className = 'mc303-sysex-log';
-      const render = (entries = bridge.getSysExLog?.() || []) => {
-        logEl.textContent = entries.map((e) => `[${e.ts}] ${e.dir}: ${e.hex}`).join('\n') || '---';
-      };
-      unsubSysEx = bridge.onSysExTraffic?.((_entry, all) => render(all)) || null;
-      render();
-      sysexDialog.body.append(bar, logEl);
-    }
-    sysexDialog.open();
+  function ensureSysExInspector() {
+    if (sysexInspector) return sysexInspector;
+    sysexInspector = new LiveSysExInspector({ title: t('modals.sysexTitle'), floating: true });
+    sysexInspector.hide();
+    const log = bridge.getSysExLog?.() || [];
+    if (log.length) sysexInspector.updateBuffer(hexToBytes(log[log.length - 1].hex));
+    unsubSysEx = bridge.onSysExTraffic?.((entry) => {
+      if (entry?.hex) sysexInspector?.updateBuffer(hexToBytes(entry.hex));
+    }) || null;
+    return sysexInspector;
   }
+
+  function openSysExInspector() { ensureSysExInspector().show(); }
+
+  const onKeyDown = (e) => {
+    if ((e.ctrlKey || e.metaKey) && !e.shiftKey && !e.altKey && e.key.toLowerCase() === 'i') {
+      e.preventDefault();
+      ensureSysExInspector().toggle();
+    }
+  };
+  if (typeof window !== 'undefined') window.addEventListener('keydown', onKeyDown);
 
   function collectNormValues() {
     const out = {};
     for (const [key, sp] of SPEC_BY_KEY.entries()) {
-      const raw = bridge.getParam?.(key) ?? sp.defaultValue ?? 0;
-      out[key] = kitSpecToNorm(sp, raw);
+      out[key] = kitSpecToNorm(sp, bridge.getParam?.(key) ?? sp.defaultValue ?? 0);
     }
     return out;
   }
@@ -101,28 +86,28 @@ export function createMc303ToolsModals(bridge) {
         hasPinToggle: true,
         onParamChange: (paramId, norm01) => {
           const sp = SPEC_BY_KEY.get(paramId);
-          if (sp) bridge.setParam?.(paramId, kitNormToRaw(sp, norm01));
-          else bridge.setParam?.(paramId, norm01);
+          bridge.beginGesture?.(paramId);
+          bridge.setParam?.(paramId, sp ? kitNormToRaw(sp, norm01) : norm01);
+          bridge.endGesture?.(paramId);
         },
         onMapChange: (nextMap) => { perfMap = nextMap; },
       });
-      unsubPerf = bridge.onStateChange?.(() => {
-        if (perfDeck?.isOpen) perfDeck.setValues?.(collectNormValues());
-      });
+      unsubPerf = bridge.onStateChange?.(() => { if (perfDeck?.isOpen) perfDeck.setValues?.(collectNormValues()); });
     }
     perfDeck.setEngineContext({
-      badge: 'MC-303',
-      title: bridge.getPresetName?.() || 'ABDRMC-303',
-      accentColorVar: 'var(--color-accent)',
-      spec,
-      map: perfMap,
-      values: collectNormValues(),
+      badge: 'MC-303', title: bridge.getPresetName?.() || 'ABDRMC-303',
+      accentColorVar: 'var(--color-accent)', spec, map: perfMap, values: collectNormValues(),
     });
     perfDeck.open();
   }
 
   return {
     openDiagnosticProbe, openSysExInspector, openPerfDeck,
-    destroy() { unsubPerf?.(); unsubSysEx?.(); probeDialog?.destroy?.(); sysexDialog?.destroy?.(); perfDeck?.destroy?.(); },
+    setLocale(nextLoc) { probeModal?.setLocale?.(nextLoc); },
+    destroy() {
+      if (typeof window !== 'undefined') window.removeEventListener('keydown', onKeyDown);
+      unsubPerf?.(); unsubSysEx?.();
+      probeModal?.destroy?.(); sysexInspector?.destroy?.(); perfDeck?.destroy?.();
+    },
   };
 }

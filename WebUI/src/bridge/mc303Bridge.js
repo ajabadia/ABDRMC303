@@ -1,55 +1,27 @@
 import { createWebViewBridgeClient, detectHostKind } from '@abdsynths/shared/utils/WebViewBridgeClient.js';
 import { BaseWasmAudioBridge } from '@abdsynths/shared/utils/wasm/BaseWasmAudioBridge.js';
-import { MC303_FACTORY_PRESETS, MC303_ALL_PARAM_SPECS } from '@abdsynths/shared/components/synth-engines';
+import { MC303_ALL_PARAM_SPECS } from '@abdsynths/shared/components/SynthEngines/Mc303/mc303Blocks.js';
+import { MC303_FACTORY_PRESETS } from '@abdsynths/shared/components/SynthEngines/Mc303/mc303ParamSpecs.js';
 import { encodeMc303ParamMidiMessages } from './mc303HardwareMidiOut.js';
 import { createMc303BridgeState } from './mc303BridgeState.js';
 import { createMc303MidiRouter } from './mc303BridgeMidi.js';
 import { buildMc303ModeSysEx } from './mc303SysEx.js';
+import {
+  REGISTRY_KEYS, convertRegistryJsonToEngine, engineToRegistryValue, registryToEngineValue,
+  splitEngineStateMarker, stampEngineState, wrapEngineParamForWasm, wrapEngineStateForWasm,
+} from './mc303StateCodec.js';
 import { createWasmArpRunner } from './mc303WasmArp.js';
 
 export { buildMc303ModeSysEx, buildSoundModuleModeSysEx } from './mc303SysEx.js';
-
-const ENGINE_STATE_MARKER = 'stateDomain';
-const ENGINE_STATE_VALUE = 'engine';
-
-function parseStateObject(stateJson) {
-  try {
-    const obj = JSON.parse(stateJson);
-    return obj && typeof obj === 'object' && !Array.isArray(obj) ? obj : null;
-  } catch {
-    return null;
-  }
-}
-
-// Mark engine-unit state, so old registry-unit saves can be told apart.
-export function stampEngineState(stateJson) {
-  const obj = parseStateObject(stateJson);
-  if (!obj) return stateJson;
-  obj[ENGINE_STATE_MARKER] = ENGINE_STATE_VALUE;
-  return JSON.stringify(obj);
-}
-
-// Remove the marker. Report whether the state is in the engine domain.
-export function splitEngineStateMarker(stateJson) {
-  const obj = parseStateObject(stateJson);
-  if (!obj || !(ENGINE_STATE_MARKER in obj)) return { engineStateJson: stateJson, isEngineDomain: false };
-  const isEngineDomain = obj[ENGINE_STATE_MARKER] === ENGINE_STATE_VALUE;
-  delete obj[ENGINE_STATE_MARKER];
-  return { engineStateJson: JSON.stringify(obj), isEngineDomain };
-}
+export { splitEngineStateMarker, stampEngineState } from './mc303StateCodec.js';
 
 export function createMc303Bridge(options = {}) {
   const win = typeof window !== 'undefined' ? window : null;
   const hostKind = detectHostKind(win);
   const isNative = hostKind !== 'wasm';
-  const stateCbs = new Set();
-  const presetsCbs = new Set();
-  const telCbs = new Set();
-  const audioCbs = new Set();
-  const midiCbs = new Set();
-  const sysexCbs = new Set();
-  const auditionTimers = new Set();
+  const stateCbs = new Set(), presetsCbs = new Set(), telCbs = new Set(), audioCbs = new Set(), midiCbs = new Set(), sysexCbs = new Set(), auditionTimers = new Set();
   const chordCfg = { enabled: false, intervals: [0] };
+  let audioInitPromise = null;
 
   const wasmBridge = !isNative ? new BaseWasmAudioBridge({
     processorName: 'mc303-wasm-processor',
@@ -57,25 +29,18 @@ export function createMc303Bridge(options = {}) {
     wasmUrls: ['/wasm/abdrmc303_dsp.wasm', './wasm/abdrmc303_dsp.wasm'],
   }) : null;
   const client = createWebViewBridgeClient({ wasmBridge });
-  const rpc = async (method, args = {}) => {
-    if (isNative && win?.__ABD_BRIDGE__?.call) return win.__ABD_BRIDGE__.call(method, args);
-    return client?.call?.(method, args);
-  };
+  const rpc = async (method, args = {}) => (isNative && win?.__ABD_BRIDGE__?.call ? win.__ABD_BRIDGE__.call(method, args) : client?.call?.(method, args));
 
+  const emitState = () => stateCbs.forEach((cb) => cb({ ...state, presetIndex: model.getPresetIndex(), presetName: model.getPresetName() }));
   const emitMidi = (dir) => midiCbs.forEach((cb) => cb(dir));
   const emitSysEx = (entry, log) => sysexCbs.forEach((cb) => cb(entry, log));
   const model = createMc303BridgeState({
     specs: MC303_ALL_PARAM_SPECS, initialPresets: MC303_FACTORY_PRESETS, rpc, isNative, wasmBridge,
-    autoStart: options.autoStart,
-    onState: (payload) => stateCbs.forEach((cb) => cb(payload)),
-    onPresets: (list) => presetsCbs.forEach((cb) => cb(list)),
-    onTelemetry: (tel) => telCbs.forEach((cb) => cb(tel)),
+    autoStart: options.autoStart, onState: (p) => stateCbs.forEach((cb) => cb(p)),
+    onPresets: (list) => presetsCbs.forEach((cb) => cb(list)), onTelemetry: (tel) => telCbs.forEach((cb) => cb(tel)),
   });
   const state = model.state;
-  const midi = createMc303MidiRouter({
-    onMidi: emitMidi, onSysEx: emitSysEx,
-    isDrumMode: () => (state['mode.drum'] ?? 0) >= 0.5,
-  });
+  const midi = createMc303MidiRouter({ onMidi: emitMidi, onSysEx: emitSysEx, isDrumMode: () => (state['mode.drum'] ?? 0) >= 0.5 });
 
   const sendRawNote = (n, on, v = 0) => {
     if (midi.getRouteMode() !== 'ext') {
@@ -94,72 +59,75 @@ export function createMc303Bridge(options = {}) {
   };
   if (!isNative && wasmBridge) {
     wasmBridge.onTelemetry?.((tel) => telCbs.forEach((cb) => cb(tel)));
-    wasmBridge.onMessage?.((m) => { if (m?.type === 'STATE_JSON' && m.stateJson) model.applyStateJson(m.stateJson); });
+    wasmBridge.onMessage?.((m) => { if (m?.type === 'STATE_JSON' && m.stateJson) model.applyStateJson(convertRegistryJsonToEngine(m.stateJson)); });
     wasmBridge.onReady?.(() => { wasmBridge.post({ type: 'GET_STATE_JSON' }); audioCbs.forEach((cb) => cb('ready', 'WASM')); });
+  } else if (isNative) {
+    client?.onMessage?.((ev) => {
+      if ((ev?.type === 'onParamChanged' || ev?.type === 'onParameterChanged') && ev.payload?.key) {
+        const k = String(ev.payload.key);
+        if (Number.isFinite(Number(ev.payload.value))) { state[k] = registryToEngineValue(k, Number(ev.payload.value)); emitState(); }
+      } else if (ev?.type === 'onStateRestored' && ev.payload) {
+        model.applyStateJson(convertRegistryJsonToEngine(ev.payload));
+      }
+    });
   }
 
   return {
-    hostKind, isNative, rpc,
-    getRouteMode: midi.getRouteMode,
-    setRouteMode(mode) { midi.setRouteMode(mode); stateCbs.forEach((cb) => cb({ ...state, presetIndex: model.getPresetIndex(), presetName: model.getPresetName() })); },
-    setMidiOutPort: midi.setMidiOutPort,
-    setHardwareDeviceId: midi.setHardwareDeviceId,
-    setMidiChannel: midi.setMidiChannel,
-    getTargetMidiChannel: midi.getTargetMidiChannel,
-    getSysExLog: midi.getSysExLog,
-    clearSysExLog: midi.clearSysExLog,
+    hostKind, isNative, rpc, getRouteMode: midi.getRouteMode,
+    setRouteMode(mode) { midi.setRouteMode(mode); emitState(); },
+    setMidiOutPort: midi.setMidiOutPort, setHardwareDeviceId: midi.setHardwareDeviceId,
+    setMidiChannel(ch) { midi.setMidiChannel(ch); if (isNative) void rpc('setMidiChannel', { channel: Math.max(0, Math.min(16, Math.round(Number(ch) || 0))) }); },
+    getTargetMidiChannel: midi.getTargetMidiChannel, getSysExLog: midi.getSysExLog, clearSysExLog: midi.clearSysExLog,
     async initAudio() {
-      if (wasmBridge) {
-        const ok = await wasmBridge.initAudio?.();
-        audioCbs.forEach((cb) => cb(ok ? 'ready' : 'error', ok ? 'WASM' : 'ERR'));
-      } else audioCbs.forEach((cb) => cb('ready', 'Native'));
+      if (!wasmBridge) { audioCbs.forEach((cb) => cb('ready', 'Native')); return true; }
+      if (!audioInitPromise) {
+        audioInitPromise = Promise.resolve(wasmBridge.initAudio?.()).then((ok) => {
+          audioCbs.forEach((cb) => cb(ok ? 'ready' : 'error', ok ? 'WASM' : 'ERR'));
+          if (!ok) audioInitPromise = null;
+          return Boolean(ok);
+        }).catch(() => { audioInitPromise = null; return false; });
+      }
+      return audioInitPromise;
     },
-    listFactoryPresets: model.listFactoryPresets,
-    getFactoryPresetMeta: model.getFactoryPresetMeta,
-    getDrumPadLabel: model.getDrumPadLabel,
-    getDrumKitNotes: model.getDrumKitNotes,
-    getActiveDrumKitName: model.getActiveDrumKitName,
-    refreshNativePresets: model.refreshNativePresets,
-    refreshActiveDrumKit: model.refreshActiveDrumKit,
-    startNativeSync: model.startNativeSync,
+    listFactoryPresets: model.listFactoryPresets, getFactoryPresetMeta: model.getFactoryPresetMeta,
+    getDrumPadLabel: model.getDrumPadLabel, getDrumKitNotes: model.getDrumKitNotes, getActiveDrumKitName: model.getActiveDrumKitName,
+    refreshNativePresets: model.refreshNativePresets, refreshActiveDrumKit: model.refreshActiveDrumKit, startNativeSync: model.startNativeSync,
     onPresetsChange: (cb) => { presetsCbs.add(cb); return () => presetsCbs.delete(cb); },
-    getPresetIndex: model.getPresetIndex,
-    getPresetName: model.getPresetName,
-    loadFactoryPreset: model.loadFactoryPreset,
+    getPresetIndex: model.getPresetIndex, getPresetName: model.getPresetName, loadFactoryPreset: model.loadFactoryPreset,
+    beginGesture(key) { if (isNative && REGISTRY_KEYS.has(key)) client?.beginGesture?.(key); },
+    endGesture(key) { if (isNative && REGISTRY_KEYS.has(key)) client?.endGesture?.(key); },
+    endAllGestures() { if (isNative) client?.endAllGestures?.(); },
     setParam(key, value) {
       const num = Number(value);
       if (!Number.isFinite(num)) return;
       state[key] = num;
-      if (wasmBridge) wasmBridge.post({ type: 'SET_STATE_JSON', stateJson: JSON.stringify({ params: { [key]: num } }) });
-      else void rpc('setEngineParamByKey', { key, value: num });
+      if (wasmBridge) wasmBridge.post({ type: 'SET_STATE_JSON', stateJson: wrapEngineParamForWasm(key, num) });
+      else {
+        void rpc('setEngineParamByKey', { key, value: num });
+        if (REGISTRY_KEYS.has(key)) client?.setParameter?.(key, engineToRegistryValue(key, num));
+      }
       if (midi.getRouteMode() !== 'int') {
         for (const m of encodeMc303ParamMidiMessages(key, num, midi.getTargetMidiChannel(), midi.getHardwareDeviceId())) midi.sendExternalMidi(m);
       }
-      stateCbs.forEach((cb) => cb({ ...state, presetIndex: model.getPresetIndex(), presetName: model.getPresetName() }));
+      emitState();
     },
     getParam: (key) => state[key],
     getState: () => ({ ...state, presetIndex: model.getPresetIndex(), presetName: model.getPresetName() }),
     async getStateJson() {
+      if (!isNative) return stampEngineState(JSON.stringify(state));
       const res = await rpc('getEngineStateJson', {});
-      // A fallback from the WebUI state holds registry units, so it is not stamped.
-      return typeof res === 'string' ? stampEngineState(res) : JSON.stringify(state);
+      return typeof res === 'string' ? stampEngineState(res) : stampEngineState(JSON.stringify(state));
     },
     async setStateJson(stateJson) {
-      const { engineStateJson, isEngineDomain } = splitEngineStateMarker(stateJson);
-      if (wasmBridge) wasmBridge.post({ type: 'SET_STATE_JSON', stateJson: engineStateJson });
-      // Saves made before the engine-domain change hold registry units (0..127): load them via the registry RPC.
-      else if (isEngineDomain) await rpc('setEngineStateJson', { stateJson: engineStateJson });
-      else await rpc('setStateJson', { stateJson: engineStateJson });
-      stateCbs.forEach((cb) => cb({ ...state, presetIndex: model.getPresetIndex(), presetName: model.getPresetName() }));
+      if (wasmBridge) wasmBridge.post({ type: 'SET_STATE_JSON', stateJson: wrapEngineStateForWasm(stateJson) });
+      else {
+        const { engineStateJson, isEngineDomain } = splitEngineStateMarker(stateJson);
+        await rpc(isEngineDomain ? 'setEngineStateJson' : 'setStateJson', { stateJson: engineStateJson });
+      }
+      emitState();
     },
-    async getAudioMidiDevices() {
-      if (win?.__ABD_BRIDGE__?.getAudioMidiDevices) return win.__ABD_BRIDGE__.getAudioMidiDevices().catch(() => null);
-      return rpc('getAudioMidiDevices', {}).catch(() => null);
-    },
-    async setAudioMidiSettings(cfg) {
-      if (win?.__ABD_BRIDGE__?.setAudioMidiSettings) return win.__ABD_BRIDGE__.setAudioMidiSettings(cfg);
-      return rpc('setAudioMidiSettings', cfg);
-    },
+    async getAudioMidiDevices() { return (win?.__ABD_BRIDGE__?.getAudioMidiDevices ? win.__ABD_BRIDGE__.getAudioMidiDevices() : rpc('getAudioMidiDevices', {})).catch(() => null); },
+    async setAudioMidiSettings(cfg) { return win?.__ABD_BRIDGE__?.setAudioMidiSettings ? win.__ABD_BRIDGE__.setAudioMidiSettings(cfg) : rpc('setAudioMidiSettings', cfg); },
     noteOn(note, vel = 0.85) {
       const n = Math.max(0, Math.min(127, Number(note) || 0));
       const v = Math.max(0, Math.min(1, Number(vel) || 0.85));
@@ -196,14 +164,8 @@ export function createMc303Bridge(options = {}) {
       if (wasmBridge) wasmBridge.post({ type: 'RAW_MIDI', bytes: [0xb0, 64, d ? 127 : 0] });
       else void rpc('setSustainPedal', { down: Boolean(d) });
     },
-    setDiagnosticProbe(opts = {}) {
-      if (wasmBridge) { if (opts.enabled) void this.initAudio(); wasmBridge.post({ type: 'SET_PROBE', ...opts }); return Promise.resolve({ ok: true }); }
-      return rpc('setDiagnosticProbe', opts);
-    },
-    setArpConfig(cfg = {}) {
-      if (!isNative) { wasmArp?.setConfig(cfg); return Promise.resolve({ ok: true }); }
-      return rpc('setArpConfig', cfg);
-    },
+    setDiagnosticProbe(opts = {}) { if (wasmBridge) { if (opts.enabled) void this.initAudio(); wasmBridge.post({ type: 'SET_PROBE', ...opts }); return Promise.resolve({ ok: true }); } return rpc('setDiagnosticProbe', opts); },
+    setArpConfig(cfg = {}) { if (!isNative) { wasmArp?.setConfig(cfg); return Promise.resolve({ ok: true }); } return rpc('setArpConfig', cfg); },
     setChordConfig(cfg = {}) {
       chordCfg.enabled = Boolean(cfg.enabled);
       chordCfg.intervals = Array.isArray(cfg.intervals) && cfg.intervals.length ? cfg.intervals.slice() : [0];

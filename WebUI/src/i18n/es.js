@@ -41,6 +41,13 @@ export default {
     soundModuleBtn: 'Sound Module Mode',
     voices: 'Voces',
     midi: 'MIDI',
+    hwScanTip: 'Detectar Roland MC-303 (MIDI SysEx / Puertos)',
+    themeLight: 'Claro',
+    themeDark: 'Oscuro',
+    midiCh: 'Canal MIDI',
+  },
+  keyboard: {
+    transposeTip: 'Transposición en vivo (mantén o pulsa + tecla; doble clic resetea · Alt+T)',
   },
   lcd: {
     prev: 'Preset anterior',

@@ -21,6 +21,7 @@ export function openMc303UnifiedBankModal({ bridge, locale = 'es', onClose } = {
   let modal = null;
   let workspaceRoot = '';
   let mountedBankRel = '';
+  let lastWsBanks = [];
   const setStatus = (msg) => { if (modal?.setStatus) modal.setStatus(msg); else modal?.view?.setStatus?.(msg); };
   const buildBuiltIns = (wsBanks = []) => buildMc303BuiltInBanks(bridge?.getFactoryPresetMeta?.() || [], wsBanks);
 
@@ -46,6 +47,7 @@ export function openMc303UnifiedBankModal({ bridge, locale = 'es', onClose } = {
       modelCatalog: MC303_CATALOG,
     }).catch(() => ({ banks: [] }));
     const wsBanks = Array.isArray(result?.banks) ? result.banks : [];
+    lastWsBanks = wsBanks;
     const builtIns = buildBuiltIns(wsBanks);
     if (modal?.options) modal.options.builtInBanks = builtIns;
     modal?.setWorkspaceData({ banks: wsBanks, builtInBanks: builtIns });
@@ -147,7 +149,7 @@ export function openMc303UnifiedBankModal({ bridge, locale = 'es', onClose } = {
       { id: 'send-dt1', label: t('modals.sendDt1'), onClick: () => bridge?.sendSoundModuleModeSysEx?.() },
     ],
     onOpenBackup: () => openWorkspaceBackupModal({
-      banks: [],
+      banks: lastWsBanks,
       scopeModels: MC303_SCOPE_MODELS,
       models: MC303_CATALOG,
       locale,

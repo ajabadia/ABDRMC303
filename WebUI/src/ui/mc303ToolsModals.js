@@ -6,7 +6,9 @@
 import '@abdsynths/shared/components/Arpeggiator/styles/groove-arpeggiator-modal.css';
 import '@abdsynths/shared/assets/styles/components/mpc-pad-matrix.css';
 import '@abdsynths/shared/assets/styles/components/mpc-pad-modal.css';
-import { GrooveArpeggiatorModal, MidiMonitorModal, PianoRollModal } from '@abdsynths/shared/components';
+import { GrooveArpeggiatorModal } from '@abdsynths/shared/components/Arpeggiator/GrooveArpeggiatorModal.js';
+import { MidiMonitorModal } from '@abdsynths/shared/components/MidiMonitor/index.js';
+import { PianoRollModal } from '@abdsynths/shared/components/PianoRoll/pianoRollModal.js';
 import { MpcPadModal } from '@abdsynths/shared/components/Pads/MpcPadModal.js';
 import { attachMc303ImportBar } from './mc303ImportBar.js';
 import { createMc303ChordController } from './mc303ChordModal.js';
@@ -15,14 +17,8 @@ const MC303_ARP_RATES = ['1/2', '1/4', '1/8 D', '1/8', '1/8 S', '1/8 T', '1/16',
   .map((id) => ({ id, label: id, stepsPerBeat: id.startsWith('1/32') ? 8 : id.startsWith('1/16') ? 4 : id.startsWith('1/8') ? 2 : 1 }));
 
 export function createMc303ToolsController(bridge, getLocale, { onNoteSelect } = {}) {
-  let arpModal = null;
-  let pr = null;
-  let padModal = null;
-  let midiMon = null;
+  let arpModal = null, pr = null, padModal = null, midiMon = null, lastPadSig = '', timer = null, bpm = 120;
   const chordCtrl = createMc303ChordController(bridge, getLocale);
-  let lastPadSig = '';
-  let timer = null;
-  let bpm = 120;
   const transpose = { mode: false, offset: 0 };
   const seqState = { bars: 1, ppq: 96, mode: 'chromatic', notes: [] };
 
@@ -44,9 +40,7 @@ export function createMc303ToolsController(bridge, getLocale, { onNoteSelect } =
     pr?.setPlaying?.(true);
     timer = setInterval(() => {
       const next = tick + 4;
-      for (const [n, offTick] of activeOff.entries()) {
-        if (tick >= offTick) { bridge.noteOff?.(n); activeOff.delete(n); }
-      }
+      for (const [n, offTick] of activeOff.entries()) if (tick >= offTick) { bridge.noteOff?.(n); activeOff.delete(n); }
       for (const n of notes) {
         if (n.startTick >= tick && n.startTick < next) {
           const nn = Math.max(0, Math.min(127, n.midiNote + transpose.offset));
@@ -59,80 +53,54 @@ export function createMc303ToolsController(bridge, getLocale, { onNoteSelect } =
     }, Math.max(8, Math.round(msPerTick * 4)));
   }
 
-  const importCtx = () => ({
-    pr, seqState, transpose, getBpm: () => bpm, setBpm: (v) => { bpm = v; },
-    getLocale, startPlayback, stopPlayback,
-  });
-
+  const importCtx = () => ({ pr, seqState, transpose, getBpm: () => bpm, setBpm: (v) => { bpm = v; }, getLocale, startPlayback, stopPlayback });
   function pushArpConfig() {
-    const st = arpModal?.state;
-    if (!st) return;
+    const st = arpModal?.state; if (!st) return;
     const rateObj = MC303_ARP_RATES.find((r) => r.id === st.rate);
-    void bridge.setArpConfig?.({
-      ...st,
-      stepsPerBeat: rateObj?.stepsPerBeat ?? 4,
-    });
+    void bridge.setArpConfig?.({ ...st, stepsPerBeat: rateObj?.stepsPerBeat ?? 4 });
   }
 
   function openArpeggiator() {
     if (!arpModal) {
       arpModal = new GrooveArpeggiatorModal({
-        partIndex: 0,
-        locale: getLocale(),
-        stepCount: 32,
-        maxOctaves: 3,
-        swingMin: 50,
-        swingMax: 100,
-        rates: MC303_ARP_RATES,
+        partIndex: 0, locale: getLocale(), stepCount: 32, maxOctaves: 3, swingMin: 50, swingMax: 100, rates: MC303_ARP_RATES,
         initialState: { enabled: false, motif: 0, octaves: 1, rate: '1/16', gate: 50, swing: 50 },
-        onParamChange: pushArpConfig,
-        onStepChange: pushArpConfig,
+        onParamChange: pushArpConfig, onStepChange: pushArpConfig,
       });
     }
     arpModal.open?.();
   }
 
   function openPianoRoll() {
+    const mode = (bridge.getParam?.('mode.drum') ?? 0) >= 0.5 ? 'drum' : 'chromatic';
     if (!pr) {
       pr = new PianoRollModal({
-        title: getLocale() === 'es' ? 'ABDRMC-303 — Piano Roll' : 'ABDRMC-303 — Piano Roll',
-        locale: getLocale(),
-        bars: seqState.bars,
-        ppq: seqState.ppq,
-        mode: (bridge.getParam?.('mode.drum') ?? 0) >= 0.5 ? 'drum' : 'chromatic',
-        notes: seqState.notes,
-        onAuditionNote: (note, down) => (down ? bridge.noteOn?.(note, 0.85) : bridge.noteOff?.(note)),
-        onClose: () => {
-          stopPlayback();
-          const cur = pr?.getSequence?.();
-          if (cur) Object.assign(seqState, cur);
+        title: 'ABDRMC-303 — Piano Roll', locale: getLocale(), bars: seqState.bars, ppq: seqState.ppq, mode, notes: seqState.notes,
+        onAuditionNote: (note, down) => {
+          if (down && transpose.mode) {
+            transpose.offset = note - 60; transpose.mode = false;
+            const trBtn = pr.el?.querySelector?.('.abd-seq-lib-bar button[aria-pressed]');
+            if (trBtn) { trBtn.setAttribute('aria-pressed', 'false'); trBtn.textContent = `TRANSPOSE ${transpose.offset >= 0 ? '+' : ''}${transpose.offset}`; }
+            return;
+          }
+          if (down) bridge.noteOn?.(note, 0.85); else bridge.noteOff?.(note);
         },
+        onClose: () => { stopPlayback(); const cur = pr?.getSequence?.(); if (cur) Object.assign(seqState, cur); },
       });
-    }
+    } else pr.setMode?.(mode);
     pr.open?.();
     attachMc303ImportBar(importCtx());
   }
 
   function buildPadPartState() {
     const isDrum = (bridge.getParam?.('mode.drum') ?? 0) >= 0.5;
-    if (!isDrum) {
-      return {
-        kind: 'chromatic',
-        name: bridge.getPresetName?.() || 'Tone',
-        drumKitPads: [],
-      };
-    }
+    if (!isDrum) return { kind: 'chromatic', allowedModes: ['chromatic', 'chords', '16_levels'], name: bridge.getPresetName?.() || 'Tone', drumKitPads: [] };
     const notes = bridge.getDrumKitNotes?.() || [];
-    const drumKitPads = notes.map((note) => {
-      const name = bridge.getDrumPadLabel?.(note) || `#${note}`;
-      const choke = Math.round(Number(bridge.getParam?.(`drum.${note}.muteGroup`) ?? 0)) || 0;
-      return { note, name, choke };
-    });
-    return {
-      kind: 'drum_map',
-      name: bridge.getActiveDrumKitName?.() || bridge.getPresetName?.() || 'Drum Kit',
-      drumKitPads,
-    };
+    const drumKitPads = notes.map((note) => ({
+      note, name: bridge.getDrumPadLabel?.(note) || `#${note}`,
+      choke: Math.round(Number(bridge.getParam?.(`drum.${note}.muteGroup`) ?? 0)) || 0,
+    }));
+    return { kind: 'drum_map', allowedModes: ['drum', '16_levels'], name: bridge.getActiveDrumKitName?.() || bridge.getPresetName?.() || 'Drum Kit', drumKitPads };
   }
 
   function syncPads(force = false) {
@@ -147,16 +115,9 @@ export function createMc303ToolsController(bridge, getLocale, { onNoteSelect } =
   function openMpcPads() {
     if (!padModal) {
       padModal = new MpcPadModal({
-        partIndex: 0,
-        locale: getLocale(),
-        bpm,
-        onPadTrigger: (_part, _idx, note, vel) => {
-          bridge.noteOn?.(note, Math.max(0.01, Math.min(1, (vel ?? 100) / 127)));
-          onNoteSelect?.(note);
-        },
-        onPadRelease: (_part, _idx, note) => {
-          bridge.noteOff?.(note);
-        },
+        partIndex: 0, locale: getLocale(), bpm,
+        onPadTrigger: (_part, _idx, note, vel) => { bridge.noteOn?.(note, Math.max(0.01, Math.min(1, (vel ?? 100) / 127))); onNoteSelect?.(note); },
+        onPadRelease: (_part, _idx, note) => { bridge.noteOff?.(note); },
       });
     }
     syncPads(true);
@@ -172,18 +133,14 @@ export function createMc303ToolsController(bridge, getLocale, { onNoteSelect } =
   }
 
   function setLocale(nextLoc) {
-    chordCtrl.setLocale(nextLoc);
-    midiMon?.setLocale?.(nextLoc);
+    chordCtrl.setLocale(nextLoc); arpModal?.setLocale?.(nextLoc); pr?.setLocale?.(nextLoc); midiMon?.setLocale?.(nextLoc);
     if (padModal) { padModal.setLocale(nextLoc); syncPads(true); }
   }
 
   function destroy() {
-    stopPlayback();
-    chordCtrl.destroy();
-    arpModal?.destroy?.(); arpModal = null;
-    pr?.destroy?.(); pr = null;
-    padModal?.destroy?.(); padModal = null;
-    midiMon?.destroy?.(); midiMon = null;
+    stopPlayback(); chordCtrl.destroy();
+    arpModal?.destroy?.(); arpModal = null; pr?.destroy?.(); pr = null;
+    padModal?.destroy?.(); padModal = null; midiMon?.destroy?.(); midiMon = null;
   }
 
   return {

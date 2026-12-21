@@ -21,7 +21,7 @@
 | `CLAP` / `VST3` / `VST2` / `Standalone` | ✅ Compilado y validado (`T5..T7`, `pluginval` L10 `SUCCESS`) | `ABDShared::PluginWrapper` (`CLAP` + `clap-wrapper` + `CHOC` + `miniaudio` + `libremidi`, `0 % JUCE`) |
 | `WASM` (AudioWorklet) | ✅ Operativo en navegador (`T5..T6`) | `WasmWrapper.cmake` (`abd_add_wasm_plugin`) + `BaseWasmAudioBridge` |
 | `AUv2` (macOS Universal) | 📋 Configurado en CMake (`T5`, pendiente build en macOS) | `clap-wrapper` (`x86_64;arm64`) |
-| `roland_mc303.abdbank` (`Track H`) | ⏳ Pendiente de captura física (`T0.1..T0.2`, incluye 8 presets VA de fallback) | Roland MC-303 + Roland MX-1 + `ABDAudioLab` |
+| `roland_mc303.abdbank` + `mc303_va_synthetic.abdbank` (`Track H` + Seed) | ✅ Empaquetados y staged en `FactoryBanks/ABDRMC303/` para `Standalone`/`VST3`/`CLAP`/`VST2` | Roland MC-303 + `ABDShared::BanksWorkspaceSeeder` |
 
 ## Arranque Rápido y Build (Windows)
 ```powershell

@@ -1,36 +1,32 @@
+import { DEFAULT_STORAGE_KEY, createSynthI18n } from '@abdsynths/shared/i18n';
 import es from './es.js';
 import en from './en.js';
 
-const DICTS = { es, en };
-let currentLocale = 'es';
+const i18n = createSynthI18n({
+  storageKey: DEFAULT_STORAGE_KEY,
+  legacyStorageKeys: ['abdrmc303.locale'],
+  defaultLocale: 'es',
+  detectBrowserLocale: false,
+  locales: { es, en },
+});
 
 export function getLocale() {
-  if (typeof localStorage !== 'undefined') {
-    const saved = localStorage.getItem('abdrmc303.locale');
-    if (saved === 'es' || saved === 'en') return saved;
-  }
-  return currentLocale;
+  return i18n.getLocale();
 }
 
-export function initI18n(locale = getLocale()) {
-  currentLocale = locale === 'en' ? 'en' : 'es';
-  if (typeof localStorage !== 'undefined') {
-    localStorage.setItem('abdrmc303.locale', currentLocale);
+export function initI18n(locale) {
+  if (locale) i18n.setLocale(locale);
+  else i18n.initI18n();
+  const next = i18n.getLocale();
+  try { if (typeof localStorage !== 'undefined') localStorage.setItem(DEFAULT_STORAGE_KEY, next); } catch { /* ignore */ }
+  if (typeof document !== 'undefined' && document.documentElement) {
+    document.documentElement.lang = next;
   }
-  return currentLocale;
+  return next;
 }
 
 export function t(key, vars = null) {
-  const parts = String(key).split('.');
-  let node = DICTS[currentLocale] || DICTS.es;
-  for (const p of parts) node = node?.[p];
-  if (typeof node !== 'string') {
-    node = DICTS.en;
-    for (const p of parts) node = node?.[p];
-  }
-  let out = typeof node === 'string' ? node : key;
-  if (vars && typeof vars === 'object') {
-    for (const [k, v] of Object.entries(vars)) out = out.replaceAll(`{${k}}`, String(v));
-  }
-  return out;
+  return i18n.t(key, vars);
 }
+
+export { i18n };

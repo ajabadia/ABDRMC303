@@ -37,10 +37,14 @@ describe('ABDRMC303 WebUI accessibility and line limits', () => {
     expect(sharedIdx).toBeGreaterThan(kbdIdx);
   });
 
-  it('includes focus-visible outline and aria-live / aria-label attributes', () => {
+  it('includes focus-visible outline, prefers-reduced-motion, 0 !important, and canonical modals', () => {
     const css = fs.readFileSync(path.join(WEBUI_SRC, 'styles', 'mc303-standalone.css'), 'utf8');
     const nav = fs.readFileSync(path.join(WEBUI_SRC, 'ui', 'navBarSetup.js'), 'utf8');
+    const tools = fs.readFileSync(path.join(WEBUI_SRC, 'ui', 'toolsModals.js'), 'utf8');
     expect(css).toContain(':focus-visible');
+    expect(css).toContain('prefers-reduced-motion');
+    expect(css).not.toMatch(/!important/i);
+    expect(tools).not.toMatch(/input.*range/i);
     expect(nav).toContain('aria-label');
     expect(nav).toContain('aria-pressed');
   });

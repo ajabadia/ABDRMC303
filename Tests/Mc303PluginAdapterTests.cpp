@@ -153,10 +153,10 @@ int main()
     check(adapter->getParamByKey("drum.padPitch", regVal) && std::fabs(regVal - 52.0f) < 0.5f,
           "drum.42.pitch -12 reads back as drum.padPitch 52");
 
-    (void)adapter->setParamByKey("drum.padWave", 300.0f);
-    check(adapter->getParamByKey("drum.padWave", regVal) && std::fabs(regVal - 127.0f) < 0.5f,
-          "drum.padWave clamps to kit slot 127");
-    check(adapter->getParamByKey("drum.42.wave", regVal) && std::fabs(regVal - 127.0f) < 0.5f,
+    (void)adapter->setParamByKey("drum.padWave", 350.0f);
+    check(adapter->getParamByKey("drum.padWave", regVal) && std::fabs(regVal - 297.0f) < 0.5f,
+          "drum.padWave clamps to wave slot 297");
+    check(adapter->getParamByKey("drum.42.wave", regVal) && std::fabs(regVal - 297.0f) < 0.5f,
           "drum.42.wave matches drum.padWave clamp");
     (void)adapter->handleCustomBridgeCall("setEngineParamByKey", "{\"key\":\"drum.42.wave\",\"value\":9}");
     check(adapter->getParamByKey("drum.padWave", regVal) && std::fabs(regVal - 9.0f) < 0.5f,
@@ -245,6 +245,29 @@ int main()
         adapter->noteOff(60);
         adapter->allNotesOff();
         check(rtGuard.isZeroAlloc(), "0 heap allocations on RT noteOn/param/ProgramChange/renderBlock/noteOff");
+    }
+
+    // Ola 1 regressions: stateDomain=engine deserialization (WASM path), RPC bounds & path rejection
+    {
+        check(adapter->deserializeStateJson(
+            R"({"stateDomain":"engine","params":{"tvf.cutoff":1234,"tvf.resonance":0.5,"tone.level":0.8,"fx.chorusRate":0.75}})"),
+            "deserializeStateJson accepts stateDomain=engine");
+        const std::string engState = adapter->handleCustomBridgeCall("getEngineStateJson", "{}");
+        check(std::fabs(jsonNumber(engState, "tvf.cutoff") - 1234.0f) < 1.0f, "stateDomain=engine preserves tvf.cutoff 1234 Hz");
+        check(std::fabs(jsonNumber(engState, "tvf.resonance") - 0.5f) < 0.01f, "stateDomain=engine preserves tvf.resonance 0.5");
+        check(std::fabs(jsonNumber(engState, "tone.level") - 0.8f) < 0.01f, "stateDomain=engine preserves tone.level 0.8");
+        check(std::fabs(jsonNumber(engState, "fx.chorusRate") - 0.75f) < 0.01f, "stateDomain=engine preserves fx.chorusRate 0.75");
+
+        check(adapter->handleCustomBridgeCall("mountBankFromFile", R"({"filePath":"../evil.txt"})") == "{\"ok\":false}",
+              "mountBankFromFile rejects traversal / non-.abdbank path");
+        check(adapter->handleCustomBridgeCall("mountBankFromFile", R"({"filePath":"/etc/passwd"})") == "{\"ok\":false}",
+              "mountBankFromFile rejects arbitrary system path");
+        check(adapter->handleCustomBridgeCall("setTempoBPM", R"({"bpm":999999})") == "{\"ok\":false}",
+              "setTempoBPM rejects out-of-range BPM");
+        check(adapter->handleCustomBridgeCall("setDiagnosticProbe", R"({"enabled":true,"freqHz":999999,"level":5})") == "{\"ok\":true}",
+              "setDiagnosticProbe clamps finite out-of-range inputs safely");
+        (void)adapter->handleCustomBridgeCall("setDiagnosticProbe", "{\"enabled\":false}");
+        check(!adapter->getTelemetryJson().empty(), "getTelemetryJson succeeds without deadlock");
     }
 
     std::printf("Passed: %d, Failed: %d\n", gPassed, gFailed);

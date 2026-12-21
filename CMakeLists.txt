@@ -40,3 +40,24 @@ target_link_libraries(Mc303PluginAdapterTests PRIVATE
     ABDShared::Testing
 )
 add_test(NAME Mc303PluginAdapterTests COMMAND Mc303PluginAdapterTests)
+
+add_executable(Mc303StressAndDspTests
+    Tests/Mc303StressAndDspTests.cpp
+    ${ABDRMC303_ADAPTER_SOURCES}
+)
+target_include_directories(Mc303StressAndDspTests PRIVATE
+    "${CMAKE_CURRENT_LIST_DIR}/Source"
+    "${ABDSHARED_CODE_DIR}"
+    "${ABDSHARED_CODE_DIR}/../SDKs/choc"
+)
+target_compile_definitions(Mc303StressAndDspTests PRIVATE
+    MC303_ROM_BANK_PATH="${CMAKE_CURRENT_LIST_DIR}/roland_mc303.abdbank"
+)
+target_link_libraries(Mc303StressAndDspTests PRIVATE
+    ABDShared::Mc303Synth
+    ABDShared::SynthEngines
+    ABDShared::SynthCore
+    ABDShared::DiagnosticProbe
+    ABDShared::Testing
+)
+add_test(NAME Mc303StressAndDspTests COMMAND Mc303StressAndDspTests)

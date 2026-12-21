@@ -1,0 +1,83 @@
+name: ABDRMC303 CI
+
+on:
+  push:
+    branches: [ main, master ]
+  pull_request:
+    branches: [ main, master ]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  headless-dsp:
+    name: C++20 Headless DSP (${{ matrix.os }})
+    runs-on: ${{ matrix.os }}
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, windows-latest]
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          path: ABDRMC303
+      - uses: actions/checkout@v4
+        with:
+          repository: ajabadia/ABDShared
+          path: ABDShared
+          fetch-depth: 1
+      - name: Configure and build Headless Tests
+        working-directory: ABDRMC303
+        run: |
+          cmake -B build_headless -S . -DCMAKE_BUILD_TYPE=Release
+          cmake --build build_headless --config Release --parallel
+          ctest --test-dir build_headless -C Release --output-on-failure
+
+  webui-and-native:
+    name: WebUI, Security & Native Plugin (Windows)
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          path: ABDRMC303
+      - uses: actions/checkout@v4
+        with:
+          repository: ajabadia/ABDShared
+          path: ABDShared
+          fetch-depth: 1
+      - uses: pnpm/action-setup@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Install workspace dependencies
+        run: pnpm install --frozen-lockfile
+      - name: Verify Parameter Registry, Line Limits & Security
+        working-directory: ABDRMC303
+        run: |
+          node ..\ABDShared\Scripts\registry\cli.mjs --input Source\State\parameters_schema.json --cpp Source\Generated\ParameterRegistry.gen.h --js WebUI\src\contracts\registry.gen.js --namespace ABDRMC303::Registry --check
+          python ..\ABDShared\Scripts\hygiene\audit_line_limits.py --root . --strict
+          python ..\ABDShared\Scripts\hygiene\audit_line_limits.py --root ..\ABDShared\Code\SynthEngines\Mc303 --strict
+          node ..\ABDShared\Scripts\qa\security_scan.mjs --root .
+      - name: Run Vitest suites (ABDRMC303 + ABDShared Mc303)
+        run: |
+          pnpm --dir ABDRMC303 exec vitest run
+          pnpm --dir ABDShared exec vitest run Contracts/Contracts.test.js tests/mc303EnginePanel.test.js Components/q2-guard-test.test.js Components/AboutDialog/AboutDialog.test.js
+      - name: Build WebUI bundle
+        working-directory: ABDRMC303
+        run: |
+          npx vite build
+          node ..\ABDShared\Scripts\webui\build_webui.mjs --dist WebUI\dist
+      - name: Build native targets and verify embedded WebUI
+        working-directory: ABDRMC303
+        run: |
+          cmake -S dry -B build-dry -A x64
+          cmake --build build-dry --config Release --target ABDRMC303_CLAP ABDRMC303_VST3 ABDRMC303_VST2 ABDRMC303_Standalone --parallel
+          node ..\ABDShared\Scripts\webui\verify_embedded_bundle.mjs --binary build-dry\Release\ABDRMC303.exe --require index.html --require assets/
+      - name: Run pluginval strictness 10 (if installed)
+        working-directory: ABDRMC303
+        if: env.PLUGINVAL_EXE != ''
+        run: "& $env:PLUGINVAL_EXE --strictness-level 10 --skip-gui-tests --timeout-ms 120000 --validate build-dry\\Release\\ABDRMC303.vst3"

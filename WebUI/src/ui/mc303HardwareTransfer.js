@@ -47,6 +47,15 @@ export const MC303_SYSEX_CONTRACT = {
   },
 };
 
+const MAX_BULK_FILE_BYTES = 4 * 1024 * 1024;
+
+function sanitizeSyxFileName(rawName) {
+  const base = String(rawName || '').split(/[\\/]/).pop() || '';
+  const cleaned = base.replace(/\.\.+/g, '_').replace(/[^A-Za-z0-9._-]/g, '_').replace(/^\.+/, '');
+  const stem = cleaned.replace(/\.syx$/i, '') || `mc303_bulk_${Date.now()}`;
+  return `${stem.slice(0, 64)}.syx`;
+}
+
 export function openMc303BulkFetch({ locale = 'es' } = {}) {
   const storageDriver = createWorkspaceStorageDriver({});
   return openHardwareTransferModal({
@@ -56,7 +65,7 @@ export function openMc303BulkFetch({ locale = 'es' } = {}) {
     locale,
     onImportSysexBytes: async (sysexBytes, info) => {
       if (!storageDriver?.writeFileAtomic || !sysexBytes?.length) return;
-      const name = info?.suggestedName || `mc303_bulk_${Date.now()}.syx`;
+      const name = sanitizeSyxFileName(info?.suggestedName);
       await storageDriver.writeFileAtomic(`Roland/MC-303/Dumps/${name}`, bytesToBase64(sysexBytes), 'base64');
     },
   });
@@ -68,7 +77,7 @@ export function openMc303BulkSend({ locale = 'es' } = {}) {
   inp.accept = '.syx,.mid';
   inp.onchange = async () => {
     const file = inp.files?.[0];
-    if (!file) return;
+    if (!file || file.size <= 0 || file.size > MAX_BULK_FILE_BYTES) return;
     const bytes = new Uint8Array(await file.arrayBuffer());
     const frames = splitSysexFrames(bytes);
     const presets = (frames.length ? frames : [bytes]).map((rawData, index) => ({

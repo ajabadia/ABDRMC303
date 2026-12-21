@@ -1,7 +1,8 @@
 import { createKeyboard } from '@abdsynths/midi-keyb';
 import { UnitBindingScope, mountKeyboardMasterStrip } from '@abdsynths/shared/components/unit-kit';
-import { MC303_ALL_PARAM_SPECS } from '@abdsynths/shared/components/synth-engines';
+import { MC303_ALL_PARAM_SPECS } from '@abdsynths/shared/components/SynthEngines/Mc303/mc303Blocks.js';
 import { MC303_STANDALONE_UNIT_ID } from './drawerSetup.js';
+import { t } from '../i18n/index.js';
 
 const SPEC_BY_KEY = new Map(MC303_ALL_PARAM_SPECS.map((s) => [s.key, s]));
 
@@ -14,7 +15,7 @@ export function mountStandaloneKeyboard(keyboardEl, bridge, options = {}) {
         <div class="kbd-octave-controls">
           <button id="oct-down" class="kbd-octave-btn" type="button"><span>OCT -</span><div class="kbd-octave-led" id="led-down"></div></button>
           <button id="oct-up" class="kbd-octave-btn" type="button"><span>OCT +</span><div class="kbd-octave-led" id="led-up"></div></button>
-          <button type="button" id="kbd-transpose-btn" class="kbd-octave-btn kbd-transpose-btn" title="Live Transpose (Hold or click + key; double-click resets · Alt+T)" aria-pressed="false">
+          <button type="button" id="kbd-transpose-btn" class="kbd-octave-btn kbd-transpose-btn" title="${t('keyboard.transposeTip')}" aria-pressed="false">
             <span>TR</span>
             <span class="kbd-transpose-val" id="kbd-transpose-val">0</span>
             <div class="kbd-octave-led" id="led-transpose"></div>
@@ -47,6 +48,7 @@ export function mountStandaloneKeyboard(keyboardEl, bridge, options = {}) {
     onCollapseChange: (c) => document.getElementById('synth-keyboard-footer')?.classList.toggle('collapsed', c),
     config: {
       numOctaves: 4,
+      fixedOctaves: true,
       startNote: 36,
       maxOctaveShift: 3,
       velocitySource: 'yPosition',
@@ -55,8 +57,8 @@ export function mountStandaloneKeyboard(keyboardEl, bridge, options = {}) {
       enableIvoryTexture: true,
       enableQwerty: true,
       showQwertyLabels: true,
-      enableHold: true,
-      enableRetrig: true,
+      enableHold: false,
+      enableRetrig: false,
       enableTouch: true,
     },
   });
@@ -80,7 +82,12 @@ export function mountStandaloneKeyboard(keyboardEl, bridge, options = {}) {
 
   return {
     ...kbd,
-    setLocale: (nextLoc) => { locale = nextLoc === 'en' ? 'en' : 'es'; masterStrip?.setLocale?.(locale); },
+    setLocale: (nextLoc) => {
+      locale = nextLoc === 'en' ? 'en' : 'es';
+      masterStrip?.setLocale?.(locale);
+      const tr = keyboardEl.querySelector('#kbd-transpose-btn');
+      if (tr) tr.title = t('keyboard.transposeTip');
+    },
     destroy: () => { unsub?.(); masterStrip?.destroy?.(); scope.destroy(); kbd?.destroy?.(); },
   };
 }

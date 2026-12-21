@@ -1,6 +1,6 @@
 # HANDOFF — ABDRMC-303 (`mc303_synth` / `ABDRMC303`)
 
-> **Fecha:** `2026-12-15` · **Versión:** `0.1.0` · **Estado:** Fase Previa y todo **`Track S` (`T1..T7`)** completado (`pluginval` Nivel 10 `SUCCESS`), con control CC/NRPN/SysEx completo y pulido UI/UX; listo para **`Track H` (`T0.1..T0.3`)** y **`T8`** (validación Hardware-vs-Plugin con `ABDAudioLab`).
+> **Fecha:** `2026-12-21` · **Versión:** `0.1.1` · **Estado:** **`Track S` (`T1..T7`) + Auditoría Profunda (Olas 1–3) + Remediación Final** completadas y verificadas (`pluginval` Nivel 10 `SUCCESS`, `2/2` CTest headless, `20/20` Vitest `ABDRMC303`, `build.bat` completo con fusible RT `std::isfinite`/`std::clamp` y portada `_covers/Roland_MC303.webp`). Pendiente únicamente **`T8`** (validación Hardware-vs-Plugin con `ABDAudioLab`).
 
 ---
 

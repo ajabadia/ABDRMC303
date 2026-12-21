@@ -4,7 +4,7 @@
  */
 
 import '@abdsynths/shared/assets/styles/components/chord-modal.css';
-import { ChordModal, intervalsForChord } from '@abdsynths/shared/components';
+import { ChordModal, intervalsForChord } from '@abdsynths/shared/components/ChordMemory/index.js';
 
 export function createMc303ChordController(bridge, getLocale) {
   let modal = null;

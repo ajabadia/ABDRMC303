@@ -1,4 +1,4 @@
-import { encodeNotesToMidiBytes, openMidiTrackPicker, parseMidiFileToTracks } from '@abdsynths/shared/components';
+import { encodeNotesToMidiBytes, openMidiTrackPicker, parseMidiFileToTracks } from '@abdsynths/shared/components/PianoRoll/pianoRollMidiImport.js';
 
 export function attachMc303ImportBar(ctx) {
   const { pr, seqState, transpose, getBpm, setBpm, getLocale, startPlayback, stopPlayback } = ctx;

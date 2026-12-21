@@ -32,15 +32,20 @@ namespace abd::mc303::plugin
     if (key == "tvf.keyfollow") return std::clamp((v - 64.0f) / 32.0f, -1.0f, 2.0f);
     if (key == "tvf.p1CutoffOffset" || key == "tvf.p2CutoffOffset")
         return std::clamp((v - 64.0f) * (48.0f / 63.0f), -48.0f, 48.0f);
-    if (key == "tvf.attack" || key == "tva.attack" || key == "tva.t1" || key == "p1.pitchAttack" || key == "p2.pitchAttack")
-        return 0.5f + std::pow(std::clamp(v, 0.0f, 127.0f) / 127.0f, 2.0f) * 5000.0f;
-    if (key == "tvf.decay" || key == "tvf.release" || key == "tva.decay" || key == "tva.release" ||
-        key == "tva.t2" || key == "tva.t3" || key == "tva.t4" || key == "p1.pitchDecay" || key == "p2.pitchDecay")
-        return 1.0f + std::pow(std::clamp(v, 0.0f, 127.0f) / 127.0f, 2.0f) * 10000.0f;
+    if (key == "p1.pitchAttack" || key == "p2.pitchAttack")
+        return 0.5f * std::pow(10000.0f, std::clamp(v, 0.0f, 127.0f) / 127.0f);
+    if (key == "tvf.attack" || key == "tva.attack" || key == "tva.t1")
+        return 0.5f * std::pow(20000.0f, std::clamp(v, 0.0f, 127.0f) / 127.0f);
+    if (key == "p1.pitchDecay" || key == "p2.pitchDecay")
+        return 1.0f * std::pow(10000.0f, std::clamp(v, 0.0f, 127.0f) / 127.0f);
+    if (key == "tvf.decay" || key == "tva.decay" || key == "tva.t2" || key == "tva.t3")
+        return 1.0f * std::pow(15000.0f, std::clamp(v, 0.0f, 127.0f) / 127.0f);
+    if (key == "tvf.release" || key == "tva.release" || key == "tva.t4")
+        return 1.0f * std::pow(20000.0f, std::clamp(v, 0.0f, 127.0f) / 127.0f);
     if (key == "tvf.sustain" || key == "tva.sustain" || key == "tva.l1" || key == "tva.l2" || key == "tva.l3" ||
         key == "p1.level" || key == "p2.level" || key == "tone.level" || key == "lfo.depth" ||
         key == "fx.reverbSend" || key == "fx.chorusSend" || key == "fx.delaySend" ||
-        key == "fx.reverbTime" || key == "fx.delayFeedback" ||
+        key == "fx.reverbTime" || key == "fx.chorusRate" || key == "fx.delayFeedback" ||
         key == "drum.padLevel" || key == "drum.padReverb" || key == "drum.padChorus")
         return std::clamp(v / 127.0f, 0.0f, 1.0f);
     if (key == "drum.padPitch") return std::clamp(v - 64.0f, -64.0f, 63.0f);
@@ -53,9 +58,8 @@ namespace abd::mc303::plugin
     if (key == "p1.pitchEnvDepth" || key == "p2.pitchEnvDepth") return std::clamp((v - 64.0f) * (12.0f / 63.0f), -12.0f, 12.0f);
     if (key == "lfo.rate") return 0.05f * std::pow(400.0f, std::clamp(v, 0.0f, 127.0f) / 127.0f);
     if (key == "lfo.delay") return std::clamp(v / 127.0f, 0.0f, 1.0f) * 5000.0f;
-    if (key == "voice.portaTime") return std::pow(std::clamp(v, 0.0f, 127.0f) / 127.0f, 2.0f) * 5000.0f;
-    if (key == "fx.chorusRate") return 0.05f + (std::clamp(v, 0.0f, 127.0f) / 127.0f) * 9.95f;
-    if (key == "fx.delayTime") return 0.1f + (std::clamp(v, 0.0f, 127.0f) / 127.0f) * 999.9f;
+    if (key == "voice.portaTime") return (std::clamp(v, 0.0f, 127.0f) / 127.0f) * 5000.0f;
+    if (key == "fx.delayTime") return 0.1f * std::pow(10000.0f, std::clamp(v, 0.0f, 127.0f) / 127.0f);
     return v;
 }
 
@@ -71,15 +75,20 @@ namespace abd::mc303::plugin
     if (key == "tvf.keyfollow") return std::clamp(64.0f + e * 32.0f, 0.0f, 127.0f);
     if (key == "tvf.p1CutoffOffset" || key == "tvf.p2CutoffOffset")
         return std::clamp(64.0f + e * (63.0f / 48.0f), 0.0f, 127.0f);
-    if (key == "tvf.attack" || key == "tva.attack" || key == "tva.t1" || key == "p1.pitchAttack" || key == "p2.pitchAttack")
-        return std::clamp(127.0f * std::sqrt(std::max(0.0f, e - 0.5f) / 5000.0f), 0.0f, 127.0f);
-    if (key == "tvf.decay" || key == "tvf.release" || key == "tva.decay" || key == "tva.release" ||
-        key == "tva.t2" || key == "tva.t3" || key == "tva.t4" || key == "p1.pitchDecay" || key == "p2.pitchDecay")
-        return std::clamp(127.0f * std::sqrt(std::max(0.0f, e - 1.0f) / 10000.0f), 0.0f, 127.0f);
+    if (key == "p1.pitchAttack" || key == "p2.pitchAttack")
+        return std::clamp(127.0f * std::log(std::max(e, 0.5f) / 0.5f) / std::log(10000.0f), 0.0f, 127.0f);
+    if (key == "tvf.attack" || key == "tva.attack" || key == "tva.t1")
+        return std::clamp(127.0f * std::log(std::max(e, 0.5f) / 0.5f) / std::log(20000.0f), 0.0f, 127.0f);
+    if (key == "p1.pitchDecay" || key == "p2.pitchDecay")
+        return std::clamp(127.0f * std::log(std::max(e, 1.0f)) / std::log(10000.0f), 0.0f, 127.0f);
+    if (key == "tvf.decay" || key == "tva.decay" || key == "tva.t2" || key == "tva.t3")
+        return std::clamp(127.0f * std::log(std::max(e, 1.0f)) / std::log(15000.0f), 0.0f, 127.0f);
+    if (key == "tvf.release" || key == "tva.release" || key == "tva.t4")
+        return std::clamp(127.0f * std::log(std::max(e, 1.0f)) / std::log(20000.0f), 0.0f, 127.0f);
     if (key == "tvf.sustain" || key == "tva.sustain" || key == "tva.l1" || key == "tva.l2" || key == "tva.l3" ||
         key == "p1.level" || key == "p2.level" || key == "tone.level" || key == "lfo.depth" ||
         key == "fx.reverbSend" || key == "fx.chorusSend" || key == "fx.delaySend" ||
-        key == "fx.reverbTime" || key == "fx.delayFeedback" ||
+        key == "fx.reverbTime" || key == "fx.chorusRate" || key == "fx.delayFeedback" ||
         key == "drum.padLevel" || key == "drum.padReverb" || key == "drum.padChorus")
         return std::clamp(e * 127.0f, 0.0f, 127.0f);
     if (key == "drum.padPitch") return std::clamp(64.0f + e, 0.0f, 127.0f);
@@ -92,9 +101,8 @@ namespace abd::mc303::plugin
     if (key == "p1.pitchEnvDepth" || key == "p2.pitchEnvDepth") return std::clamp(64.0f + e * (63.0f / 12.0f), 0.0f, 127.0f);
     if (key == "lfo.rate") return std::clamp(127.0f * std::log(std::max(e, 0.05f) / 0.05f) / std::log(400.0f), 0.0f, 127.0f);
     if (key == "lfo.delay") return std::clamp((e / 5000.0f) * 127.0f, 0.0f, 127.0f);
-    if (key == "voice.portaTime") return std::clamp(127.0f * std::sqrt(std::max(0.0f, e) / 5000.0f), 0.0f, 127.0f);
-    if (key == "fx.chorusRate") return std::clamp(((e - 0.05f) / 9.95f) * 127.0f, 0.0f, 127.0f);
-    if (key == "fx.delayTime") return std::clamp(((e - 0.1f) / 999.9f) * 127.0f, 0.0f, 127.0f);
+    if (key == "voice.portaTime") return std::clamp((e / 5000.0f) * 127.0f, 0.0f, 127.0f);
+    if (key == "fx.delayTime") return std::clamp(127.0f * std::log(std::max(e, 0.1f) / 0.1f) / std::log(10000.0f), 0.0f, 127.0f);
     return e;
 }
 

@@ -14,8 +14,10 @@ describe('MC-303 contract-driven MIDI CC / NRPN / SysEx encoding', () => {
   it('encodes Part NRPN (lfo.rate MSB=1 LSB=8) and Drum Pad NRPN on Ch 10', () => {
     const lfo = encodeMc303ParamMidiMessages('lfo.rate', 20, 1);
     expect(lfo.map((u) => Array.from(u))).toEqual([
-      [0xb0, 99, 1], [0xb0, 98, 8], [0xb0, 6, 127],
+      [0xb0, 99, 1], [0xb0, 98, 8], [0xb0, 6, 114],
     ]);
+    const lfoMin = encodeMc303ParamMidiMessages('lfo.rate', 0.05, 1);
+    expect(lfoMin[2][2]).toBe(14);
 
     const drum = encodeMc303ParamMidiMessages('drum.36.pitch', 0, 1);
     expect(drum.map((u) => Array.from(u))).toEqual([

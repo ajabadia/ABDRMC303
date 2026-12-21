@@ -3,6 +3,7 @@
 #include <choc/text/choc_JSON.h>
 
 #include <algorithm>
+#include <cmath>
 #include <locale>
 #include <sstream>
 #include <string>
@@ -10,9 +11,21 @@
 
 namespace abd::mc303::plugin
 {
+namespace
+{
+constexpr std::size_t kMaxRpcArgsBytes = 262144u;
+constexpr std::size_t kMaxKeyLen = 128u;
+bool isFiniteMember(const choc::value::ValueView& v, const char* k, double def, double& out) noexcept
+{
+    out = v[k].getWithDefault<double>(def);
+    return std::isfinite(out);
+}
+} // namespace
 
 std::string Abdrmc303PluginEngine::handleCustomBridgeCall(std::string_view method, std::string_view argsJson)
 {
+    if (argsJson.size() > kMaxRpcArgsBytes) return "{\"ok\":false}";
+    if (engine_.hasPendingProgramChange())
     {
         std::lock_guard<std::mutex> lk(engineMutex_);
         applyPendingProgramChangeLocked();
@@ -31,26 +44,28 @@ std::string Abdrmc303PluginEngine::handleCustomBridgeCall(std::string_view metho
 
     if (method == "loadFactoryPreset")
     {
-        if (!parsed || !args.isObject()) return "{\"ok\":false}";
-        const int idx = static_cast<int>(args["index"].getWithDefault<double>(0));
-        return loadFactoryPreset(idx) ? serializeStateJson() : "{\"ok\":false}";
+        double rawIdx = 0.0;
+        if (!parsed || !args.isObject() || !isFiniteMember(args, "index", 0.0, rawIdx)) return "{\"ok\":false}";
+        return loadFactoryPreset(static_cast<int>(rawIdx)) ? serializeStateJson() : "{\"ok\":false}";
     }
 
     if (method == "setStateJson")
     {
         if (!parsed || !args.isObject()) return "{\"ok\":false}";
-        const std::string sj = args["stateJson"].getWithDefault<std::string>("");
-        return deserializeStateJson(sj) ? "{\"ok\":true}" : "{\"ok\":false}";
+        return deserializeStateJson(args["stateJson"].getWithDefault<std::string>("")) ? "{\"ok\":true}" : "{\"ok\":false}";
     }
-    if (method == "getStateJson" || method == "getSynthState")
-        return serializeStateJson();
+    if (method == "getStateJson" || method == "getSynthState") return serializeStateJson();
 
-    if (method == "setParamByKey")
+    if (method == "setParamByKey" || method == "setEngineParamByKey")
     {
         if (!parsed || !args.isObject()) return "{\"ok\":false}";
         const std::string key = args["key"].getWithDefault<std::string>("");
-        const float val = static_cast<float>(args["value"].getWithDefault<double>(0.0));
-        return setParamByKey(key, val) ? "{\"ok\":true}" : "{\"ok\":false}";
+        double rawVal = 0.0;
+        if (key.empty() || key.size() > kMaxKeyLen || !isFiniteMember(args, "value", 0.0, rawVal)) return "{\"ok\":false}";
+        const bool ok = (method == "setParamByKey")
+            ? setParamByKey(key, static_cast<float>(rawVal))
+            : setEngineParamByKey(key, static_cast<float>(rawVal));
+        return ok ? "{\"ok\":true}" : "{\"ok\":false}";
     }
 
     if (method == "getParamByKey")
@@ -58,7 +73,7 @@ std::string Abdrmc303PluginEngine::handleCustomBridgeCall(std::string_view metho
         if (!parsed || !args.isObject()) return "{\"ok\":false}";
         const std::string key = args["key"].getWithDefault<std::string>("");
         float val = 0.0f;
-        if (!getParamByKey(key, val)) return "{\"ok\":false}";
+        if (key.empty() || key.size() > kMaxKeyLen || !getParamByKey(key, val) || !std::isfinite(val)) return "{\"ok\":false}";
         std::ostringstream os;
         os.imbue(std::locale::classic());
         os << "{\"ok\":true,\"value\":" << val << "}";
@@ -67,77 +82,66 @@ std::string Abdrmc303PluginEngine::handleCustomBridgeCall(std::string_view metho
 
     // Engine-domain RPCs: values are physical (Hz, ms, dB-like sends), as used by the WebUI.
     if (method == "getEngineStateJson")
+    {
+        std::lock_guard<std::mutex> lk(engineMutex_);
+        applyPendingProgramChangeLocked();
         return engine_.serializeStateJson();
-
+    }
     if (method == "setEngineStateJson")
     {
         if (!parsed || !args.isObject()) return "{\"ok\":false}";
-        const std::string sj = args["stateJson"].getWithDefault<std::string>("");
-        if (!deserializeEngineStateJson(sj)) return "{\"ok\":false}";
-        return "{\"ok\":true}";
-    }
-
-    if (method == "setEngineParamByKey")
-    {
-        if (!parsed || !args.isObject()) return "{\"ok\":false}";
-        const std::string key = args["key"].getWithDefault<std::string>("");
-        const float val = static_cast<float>(args["value"].getWithDefault<double>(0.0));
-        if (!setEngineParamByKey(key, val)) return "{\"ok\":false}";
-        return "{\"ok\":true}";
+        return deserializeEngineStateJson(args["stateJson"].getWithDefault<std::string>("")) ? "{\"ok\":true}" : "{\"ok\":false}";
     }
 
     if (method == "noteOn")
     {
-        if (!parsed || !args.isObject()) return "{\"ok\":false}";
-        const int note = std::clamp(static_cast<int>(args["note"].getWithDefault<double>(60)), 0, 127);
-        const float vel = std::clamp(static_cast<float>(args["velocity"].getWithDefault<double>(0.85)), 0.0f, 1.0f);
-        uiCmdQueue_.push({ 0, vel, true, note });
+        double rawNote = 60.0, rawVel = 0.85;
+        if (!parsed || !args.isObject() || !isFiniteMember(args, "note", 60.0, rawNote) || !isFiniteMember(args, "velocity", 0.85, rawVel))
+            return "{\"ok\":false}";
+        uiCmdQueue_.push({ 0, std::clamp(static_cast<float>(rawVel), 0.0f, 1.0f), true, std::clamp(static_cast<int>(rawNote), 0, 127) });
         return "{\"ok\":true}";
     }
-
     if (method == "noteOff")
     {
-        if (!parsed || !args.isObject()) return "{\"ok\":false}";
-        const int note = std::clamp(static_cast<int>(args["note"].getWithDefault<double>(60)), 0, 127);
-        uiCmdQueue_.push({ 1, 0.0f, false, note });
+        double rawNote = 60.0;
+        if (!parsed || !args.isObject() || !isFiniteMember(args, "note", 60.0, rawNote)) return "{\"ok\":false}";
+        uiCmdQueue_.push({ 1, 0.0f, false, std::clamp(static_cast<int>(rawNote), 0, 127) });
         return "{\"ok\":true}";
     }
-
-    if (method == "allNotesOff")
+    if (method == "allNotesOff") { uiCmdQueue_.push({ 2, 0.0f, false }); return "{\"ok\":true}"; }
+    if (method == "setPitchBend" || method == "setModWheel")
     {
-        uiCmdQueue_.push({ 2, 0.0f, false });
+        double rawV = 0.0;
+        if (!parsed || !args.isObject() || !isFiniteMember(args, "value", 0.0, rawV)) return "{\"ok\":false}";
+        const bool isPb = (method == "setPitchBend");
+        uiCmdQueue_.push({ isPb ? 3 : 4, std::clamp(static_cast<float>(rawV), isPb ? -1.0f : 0.0f, 1.0f), false });
         return "{\"ok\":true}";
     }
-
-    if (method == "setPitchBend")
-    {
-        if (!parsed || !args.isObject()) return "{\"ok\":false}";
-        const float v = std::clamp(static_cast<float>(args["value"].getWithDefault<double>(0.0)), -1.0f, 1.0f);
-        uiCmdQueue_.push({ 3, v, false });
-        return "{\"ok\":true}";
-    }
-
-    if (method == "setModWheel")
-    {
-        if (!parsed || !args.isObject()) return "{\"ok\":false}";
-        const float v = std::clamp(static_cast<float>(args["value"].getWithDefault<double>(0.0)), 0.0f, 1.0f);
-        uiCmdQueue_.push({ 4, v, false });
-        return "{\"ok\":true}";
-    }
-
     if (method == "setSustainPedal")
     {
         if (!parsed || !args.isObject()) return "{\"ok\":false}";
         uiCmdQueue_.push({ 5, 0.0f, jsonBool(args, "down", false) });
         return "{\"ok\":true}";
     }
-
     if (method == "setTempoBPM")
     {
-        if (!parsed || !args.isObject()) return "{\"ok\":false}";
-        const double bpm = args["bpm"].getWithDefault<double>(120.0);
-        if (bpm > 10.0) uiCmdQueue_.push({ 6, static_cast<float>(bpm), false });
+        double bpm = 120.0;
+        if (!parsed || !args.isObject() || !isFiniteMember(args, "bpm", 120.0, bpm) || bpm < 20.0 || bpm > 300.0) return "{\"ok\":false}";
+        uiCmdQueue_.push({ 6, static_cast<float>(bpm), false });
         return "{\"ok\":true}";
+    }
+    if (method == "setMidiChannel")
+    {
+        double chRaw = 0.0;
+        if (!parsed || !args.isObject() || !isFiniteMember(args, "channel", 0.0, chRaw)) return "{\"ok\":false}";
+        const int ch = std::clamp(static_cast<int>(std::lround(chRaw)), 0, 16);
+        { std::lock_guard<std::mutex> lk(engineMutex_); midiChannel_ = ch; }
+        return std::string("{\"ok\":true,\"channel\":") + std::to_string(ch) + "}";
+    }
+    if (method == "getMidiChannel")
+    {
+        std::lock_guard<std::mutex> lk(engineMutex_);
+        return std::string("{\"channel\":") + std::to_string(midiChannel_) + "}";
     }
 
     if (method == "setArpConfig")
@@ -150,18 +154,27 @@ std::string Abdrmc303PluginEngine::handleCustomBridgeCall(std::string_view metho
         arp.setEnabled(enabled);
         if (wasEnabled && !enabled) engine_.allNotesOff();
         arp.setKeySync(jsonBool(args, "keySync", arp.getKeySync()));
-        const int latchIdx = std::clamp(static_cast<int>(args["latch"].getWithDefault<double>(0)), 0, 2);
-        arp.setLatchMode(static_cast<abd::synth::GrooveLatchMode>(latchIdx));
+        const double latchRaw = args["latch"].getWithDefault<double>(0.0);
+        if (std::isfinite(latchRaw))
+            arp.setLatchMode(static_cast<abd::synth::GrooveLatchMode>(std::clamp(static_cast<int>(latchRaw), 0, 2)));
         const double bpmVal = args["bpm"].getWithDefault<double>(0.0);
-        if (bpmVal > 10.0) arp.setTempoBPM(static_cast<float>(bpmVal));
-        arp.setMotif(static_cast<abd::synth::GrooveArpMotif>(std::clamp(static_cast<int>(args["motif"].getWithDefault<double>(0)), 0, 11)));
-        arp.setOctaveRange(std::clamp(static_cast<int>(args["octaves"].getWithDefault<double>(1)), 1, 6));
+        if (std::isfinite(bpmVal) && bpmVal >= 20.0 && bpmVal <= 300.0)
+            arp.setTempoBPM(static_cast<float>(bpmVal));
+        const double motifRaw = args["motif"].getWithDefault<double>(0.0);
+        if (std::isfinite(motifRaw))
+            arp.setMotif(static_cast<abd::synth::GrooveArpMotif>(std::clamp(static_cast<int>(motifRaw), 0, 11)));
+        const double octRaw = args["octaves"].getWithDefault<double>(1.0);
+        if (std::isfinite(octRaw))
+            arp.setOctaveRange(std::clamp(static_cast<int>(octRaw), 1, 6));
         const double gatePct = args["gate"].getWithDefault<double>(50.0);
-        arp.setGateTime(std::clamp(static_cast<float>(gatePct / 100.0), 0.05f, 1.0f));
+        if (std::isfinite(gatePct))
+            arp.setGateTime(std::clamp(static_cast<float>(gatePct / 100.0), 0.05f, 1.0f));
         const double swingPct = args["swing"].getWithDefault<double>(50.0);
-        arp.setSwingPercent(std::clamp(static_cast<float>((swingPct - 50.0) * 2.0), -100.0f, 100.0f));
+        if (std::isfinite(swingPct))
+            arp.setSwingPercent(std::clamp(static_cast<float>((std::clamp(swingPct, 0.0, 100.0) - 50.0) * 2.0), -100.0f, 100.0f));
         const double spb = args["stepsPerBeat"].getWithDefault<double>(4.0);
-        if (spb > 0.05) arp.setStepBeats(static_cast<float>(1.0 / spb));
+        if (std::isfinite(spb) && spb >= 0.25 && spb <= 16.0)
+            arp.setStepBeats(static_cast<float>(1.0 / spb));
         if (args.hasObjectMember("steps") && args["steps"].isArray())
         {
             const auto& arr = args["steps"];
@@ -185,11 +198,14 @@ std::string Abdrmc303PluginEngine::handleCustomBridgeCall(std::string_view metho
     {
         if (!parsed || !args.isObject()) return "{\"ok\":false}";
         const bool enabled = jsonBool(args, "enabled", false);
+        const double freq = args["freqHz"].getWithDefault<double>(440.0);
+        const double lvl = args["level"].getWithDefault<double>(0.25);
+        const double wf = args["waveform"].getWithDefault<double>(0.0);
+        if (!std::isfinite(freq) || !std::isfinite(lvl) || !std::isfinite(wf)) return "{\"ok\":false}";
         probe_.setInjectionPoint(enabled ? 1 : 0);
-        probe_.setFrequencyHz(static_cast<float>(args["freqHz"].getWithDefault<double>(440.0)));
-        probe_.setLevel(static_cast<float>(args["level"].getWithDefault<double>(0.25)));
-        const int wf = static_cast<int>(args["waveform"].getWithDefault<double>(0));
-        probe_.setWaveform(static_cast<abd::synth::ProbeWaveform>(std::clamp(wf, 0, 3)));
+        probe_.setFrequencyHz(std::clamp(static_cast<float>(freq), 20.0f, 20000.0f));
+        probe_.setLevel(std::clamp(static_cast<float>(lvl), 0.0f, 1.0f));
+        probe_.setWaveform(static_cast<abd::synth::ProbeWaveform>(std::clamp(static_cast<int>(wf), 0, 3)));
         return "{\"ok\":true}";
     }
 
@@ -204,10 +220,14 @@ std::string Abdrmc303PluginEngine::handleCustomBridgeCall(std::string_view metho
     {
         if (!parsed || !args.isObject()) return "{\"ok\":false}";
         const std::string path = args["filePath"].getWithDefault<std::string>("");
-        if (path.empty()) return "{\"ok\":false}";
+        if (!isAllowedBankFilePath(path)) return "{\"ok\":false}";
         std::lock_guard<std::mutex> lk(engineMutex_);
         const bool ok = engine_.mountBankFromFile(path);
-        if (ok) syncStoreFromEngine();
+        if (ok)
+        {
+            syncStoreFromEngine();
+            updateCachedPresetNameLocked();
+        }
         bankMounted_.store(engine_.isBankMounted(), std::memory_order_relaxed);
         drumMode_.store(engine_.isActiveStateDrumMode(), std::memory_order_relaxed);
         return ok ? "{\"ok\":true}" : "{\"ok\":false}";
@@ -225,6 +245,7 @@ std::string Abdrmc303PluginEngine::handleCustomBridgeCall(std::string_view metho
         std::lock_guard<std::mutex> lk(engineMutex_);
         const int count = engine_.getFactoryPresetCount();
         std::ostringstream os;
+        os.imbue(std::locale::classic());
         os << "{\"bankMounted\":" << (engine_.isBankMounted() ? "true" : "false") << ",\"presets\":[";
         for (int i = 0; i < count; ++i)
         {
@@ -261,38 +282,6 @@ std::string Abdrmc303PluginEngine::handleCustomBridgeCall(std::string_view metho
     }
 
     return "{}";
-}
-
-std::string Abdrmc303PluginEngine::getTelemetryJson() const
-{
-    std::string presetName;
-    std::array<float, kScopeSize> scope {};
-    {
-        std::lock_guard<std::mutex> lk(engineMutex_);
-        const_cast<Abdrmc303PluginEngine*>(this)->applyPendingProgramChangeLocked();
-        const char* p = engine_.getCurrentPresetName();
-        if (p) presetName = p;
-        const std::uint32_t wp = scopeWritePos_.load(std::memory_order_acquire);
-        for (std::size_t i = 0; i < kScopeSize; ++i)
-            scope[i] = scopeRing_[(wp + i) % kScopeSize];
-    }
-    std::ostringstream os;
-    os.imbue(std::locale::classic());
-    os << "{\"activeVoices\":" << activeVoices_.load(std::memory_order_relaxed)
-       << ",\"voiceMask\":" << voiceMask_.load(std::memory_order_relaxed)
-       << ",\"presetName\":\"" << abd::plugin::jsonEscape(presetName) << "\""
-       << ",\"drumMode\":" << (drumMode_.load(std::memory_order_relaxed) ? "true" : "false")
-       << ",\"bankMounted\":" << (bankMounted_.load(std::memory_order_relaxed) ? "true" : "false")
-       << ",\"peakL\":" << peakL_.load(std::memory_order_relaxed)
-       << ",\"peakR\":" << peakR_.load(std::memory_order_relaxed)
-       << ",\"scope\":[";
-    for (std::size_t i = 0; i < kScopeSize; ++i)
-    {
-        if (i > 0) os << ',';
-        os << scope[i];
-    }
-    os << "]}";
-    return os.str();
 }
 
 } // namespace abd::mc303::plugin

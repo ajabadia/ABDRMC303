@@ -61,7 +61,6 @@ export default defineConfig({
           path.join('fx', 'models', 'thumbs', 'roland_jv_reverb.webp'),
           path.join('fx', 'models', 'thumbs', 'roland_jv_chorus.webp'),
           path.join('fx', 'models', 'thumbs', 'roland_gs_delay.webp'),
-          path.join('backgrounds', 'bg_tile512.webp'),
           'bender.png',
         ]) {
           const pA = path.join(sharedAssetsDir, rel);
@@ -83,7 +82,7 @@ export default defineConfig({
         }
         const srcWasm = path.resolve(__dirname, 'WebUI', 'src', 'wasm');
         const dstWasm = path.resolve(__dirname, 'WebUI', 'dist', 'wasm');
-        if (fs.existsSync(srcWasm)) {
+        if (process.env.ABD_EXCLUDE_WASM_DIST !== '1' && fs.existsSync(srcWasm)) {
           fs.mkdirSync(dstWasm, { recursive: true });
           for (const entry of fs.readdirSync(srcWasm)) {
             const fp = path.join(srcWasm, entry);

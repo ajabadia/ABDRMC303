@@ -30,6 +30,13 @@ flowchart LR
 
 ---
 
+## Estado Post-Auditoría (Olas 1–3 Completadas — `2026-12-21`)
+- [x] **Ola 1 (P0):** RT-safety sin bloqueos (`try_to_lock` + `dirtyParams_` + `UiCommand`), `Mc303SoundEngine` dividido `< 300` L, `stateDomain: "engine"` en WASM, hardening de rutas `.abdbank` y RPCs, `fx.chorusRate/Depth/Feedback`.
+- [x] **Ola 2 (P1):** Gestos DAW (`beginGesture`/`endGesture`/`setParameter`), `schemaVersion: 2`, `drum.padWave` (`0..297`) y curvas `Exp`/`Linear` alineadas, suavizado anti-zipper, SuperSaw (`vaWave == 4`), arpegiador sample-accurate, 11 `ControlInputId`, Aftertouch/Bank Select y adelgazamiento de `WebUI/dist` (`7.06 MB`).
+- [x] **Ola 3 (P2/P3):** `createDiagnosticProbeModal`, `LiveSysExInspector` (`Ctrl+I`), `displayStateBus` en LCD, `i18n` 2-capas, WCAG AA, `0 !important`, sidecar `roland_mc303.abdbank` + `mc303_va_synthetic.abdbank` en los 4 formatos, CI `.github/workflows/ci.yml` y `Mc303StressAndDspTests`.
+
+---
+
 ## Fase Previa — Completada (`[x]`)
 
 - [x] Blueprint maestro [DEFINICION_SINTETIZADOR_MC303.md](DEFINICION_SINTETIZADOR_MC303.md) y guía de captura [REQUISITOS_MUESTREO_MC303.md](REQUISITOS_MUESTREO_MC303.md).

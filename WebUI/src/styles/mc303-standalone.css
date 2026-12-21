@@ -8,17 +8,10 @@ html, body, #app {
 html { background: var(--color-bg-base); }
 #app { background: transparent; }
 
-.abd-theme-bg {
-  background-image: var(--abd-bg-lighting);
-  background-blend-mode: normal;
-  background-size: 100% 100%;
-  background-repeat: no-repeat;
-}
-
 input, textarea, [contenteditable="true"] { user-select: text; }
 button, [role="button"] { touch-action: manipulation; }
-.mc303-body .abd-unit-row { grid-template-columns: repeat(3, minmax(0, 1fr)) !important; }
-@media (max-width: 720px) { .mc303-body .abd-unit-row { grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)) !important; } }
+.abd-standalone-shell .mc303-body .abd-unit-row { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+@media (max-width: 720px) { .abd-standalone-shell .mc303-body .abd-unit-row { grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); } }
 .mc303-body .abd-unit-row--bottom .abd-unit-block:last-child .abd-unit-controls { flex-wrap: wrap; justify-content: center; }
 .mc303-body .abd-unit-row--bottom .abd-unit-block:last-child .abd-unit-controls > :first-child { flex: 0 0 100%; display: flex; justify-content: center; }
 :focus-visible { outline: 2px solid var(--accent, var(--color-accent)); outline-offset: 2px; }
@@ -107,7 +100,7 @@ button, [role="button"] { touch-action: manipulation; }
   #synth-keyboard-footer { height: 238px; }
   .mc303-keyboard-footer .keyboard-lower-section { flex-wrap: wrap; align-content: flex-start; align-items: center; gap: 6px 10px; }
   .mc303-keyboard-footer .wheels-block { display: none; }
-  .mc303-keyboard-footer #piano-keyboard { order: -1; flex: 0 0 100%; height: 142px; --kbd-key-min-width: 0 !important; }
+  .keyboard-container.mc303-keyboard-footer #piano-keyboard { order: -1; flex: 0 0 100%; height: 142px; --kbd-key-min-width: 0; }
   .mc303-keyboard-footer .kbd-octave-controls { flex-direction: row; align-self: center; gap: 6px; }
   .mc303-keyboard-footer .kbd-master-volume { flex: 1 1 auto; height: 76px; min-inline-size: 0; }
   .mc303-keyboard-footer .abd-kbd-master-strip { flex-direction: row; align-items: center; justify-content: center; gap: 10px; block-size: 100%; }
@@ -115,7 +108,7 @@ button, [role="button"] { touch-action: manipulation; }
 }
 
 @media (min-width: 640px) and (max-width: 720px) {
-  .mc303-keyboard-footer #piano-keyboard { --kbd-key-min-width: 0 !important; }
+  .keyboard-container.mc303-keyboard-footer #piano-keyboard { --kbd-key-min-width: 0; }
 }
 
 .abd-pad-card[data-edited="true"], .abd-kit-overview-table tr[data-edited="true"] { border-color: var(--color-accent); color: var(--color-accent); }
@@ -144,3 +137,7 @@ button, [role="button"] { touch-action: manipulation; }
 
 .mc303-body { padding-block-end: var(--space-6); }
 .mc303-body .abd-kit-grid--blocks > .abd-kit-card { min-block-size: 168px; }
+
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after { animation-duration: 0.01ms; transition-duration: 0.01ms; scroll-behavior: auto; }
+}

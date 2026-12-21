@@ -1,5 +1,6 @@
-import { createLcdPanel } from '@abdsynths/shared/components';
-import { MC303_ALL_PARAM_SPECS } from '@abdsynths/shared/components/synth-engines';
+import { createLcdPanel } from '@abdsynths/shared/components/lcdPanel.js';
+import { formatDisplayLines } from '@abdsynths/shared/components/LcdDisplay/displayStateBus.js';
+import { MC303_ALL_PARAM_SPECS } from '@abdsynths/shared/components/SynthEngines/Mc303/mc303Blocks.js';
 import { formatKitValue, kitNormToRaw, kitSpecToNorm } from '@abdsynths/shared/components/unit-kit';
 import { t } from '../i18n/index.js';
 
@@ -20,31 +21,19 @@ export function mountTopLcdBar(hostEl, bridge, callbacks = {}) {
   if (!hostEl) return null;
   const bar = document.createElement('div');
   bar.className = 'mc303-top-lcd-bar';
-
-  const leftSlot = document.createElement('div');
-  leftSlot.className = 'mc303-lcd-left';
-
-  const lcdHost = document.createElement('div');
-  lcdHost.className = 'mc303-lcd-console';
-  lcdHost.setAttribute('aria-live', 'polite');
-
-  const actionsStack = document.createElement('div');
-  actionsStack.className = 'mc303-lcd-actions-stack';
-
-  const voicesSlot = document.createElement('div');
-  voicesSlot.className = 'mc303-lcd-voices';
-
-  const centerGroup = document.createElement('div');
-  centerGroup.className = 'mc303-lcd-center';
+  const leftSlot = document.createElement('div'); leftSlot.className = 'mc303-lcd-left';
+  const lcdHost = document.createElement('div'); lcdHost.className = 'mc303-lcd-console'; lcdHost.setAttribute('aria-live', 'polite');
+  const actionsStack = document.createElement('div'); actionsStack.className = 'mc303-lcd-actions-stack';
+  const voicesSlot = document.createElement('div'); voicesSlot.className = 'mc303-lcd-voices';
+  const centerGroup = document.createElement('div'); centerGroup.className = 'mc303-lcd-center';
   centerGroup.append(lcdHost, actionsStack, voicesSlot);
-
-  const navGroup = document.createElement('div');
-  navGroup.className = 'mc303-lcd-ops';
+  const navGroup = document.createElement('div'); navGroup.className = 'mc303-lcd-ops';
   bar.append(leftSlot, centerGroup, navGroup);
   hostEl.appendChild(bar);
 
   const menuModel = buildLcdMenu(bridge);
   let lastMenuPresetCount = (bridge.listFactoryPresets?.() || []).length;
+  let busSnap = null;
   const syncMenuPresets = () => {
     const curPresets = bridge.listFactoryPresets?.() || [];
     if (curPresets.length !== lastMenuPresetCount) {
@@ -53,17 +42,16 @@ export function mountTopLcdBar(hostEl, bridge, callbacks = {}) {
     }
   };
   const lcd = createLcdPanel(lcdHost, {
-    menu: menuModel,
-    lines: 2,
-    widthChars: 20,
+    menu: menuModel, lines: 2, widthChars: 20,
     idle: () => {
+      if (busSnap && busSnap.kind !== 'idle') {
+        const lines = formatDisplayLines(busSnap);
+        return [String(lines.line1 || '').slice(0, 20), String(lines.line2 || '').slice(0, 20)];
+      }
       const curPresets = bridge.listFactoryPresets?.() || [];
       const idx = bridge.getPresetIndex?.() ?? 0;
       const total = Math.max(1, curPresets.length);
-      return [
-        `MC-303 P${String(idx + 1).padStart(3, '0')}/${String(total).padStart(3, '0')}`,
-        (bridge.getPresetName?.() || 'Init Acid Saw').slice(0, 20),
-      ];
+      return [`MC-303 P${String(idx + 1).padStart(3, '0')}/${String(total).padStart(3, '0')}`, (bridge.getPresetName?.() || 'Init Acid Saw').slice(0, 20)];
     },
     editValue: (item) => {
       const sp = SPEC_BY_KEY.get(item?.paramId);
@@ -78,7 +66,10 @@ export function mountTopLcdBar(hostEl, bridge, callbacks = {}) {
         const next = sp.intStep
           ? Math.max(sp.min ?? 0, Math.min(sp.max ?? 127, Math.round(cur + delta)))
           : kitNormToRaw(sp, Math.max(0, Math.min(1, kitSpecToNorm(sp, cur) + delta * 0.02)));
+        bridge.beginGesture?.(paramId);
         bridge.setParam?.(paramId, next);
+        bridge.endGesture?.(paramId);
+        callbacks.displayBus?.showParam?.('LCD', sp.label, formatKitValue(sp, next));
         lcd.repaint?.();
       },
       onAction: (item) => {
@@ -89,6 +80,7 @@ export function mountTopLcdBar(hostEl, bridge, callbacks = {}) {
     },
   });
 
+  const unsubBus = callbacks.displayBus?.subscribe?.((snap) => { busSnap = snap; lcd?.repaint?.(); }) || null;
   const stepPreset = (delta) => {
     const curPresets = bridge.listFactoryPresets?.() || [];
     if (!curPresets.length) return;
@@ -96,7 +88,6 @@ export function mountTopLcdBar(hostEl, bridge, callbacks = {}) {
     void bridge.loadFactoryPreset?.((cur + delta + curPresets.length) % curPresets.length);
     lcd.repaint?.();
   };
-
   const mkBtn = (label, ariaLabel, onClick) => {
     const b = document.createElement('button');
     b.type = 'button'; b.className = 'abd-engine-btn'; b.textContent = label;
@@ -105,8 +96,8 @@ export function mountTopLcdBar(hostEl, bridge, callbacks = {}) {
     navGroup.appendChild(b);
     return b;
   };
-  mkBtn('<', t('lcd.prev'), () => stepPreset(-1));
-  mkBtn('>', t('lcd.next'), () => stepPreset(1));
+  const prevBtn = mkBtn('<', t('lcd.prev'), () => stepPreset(-1));
+  const nextBtn = mkBtn('>', t('lcd.next'), () => stepPreset(1));
   const initBtn = mkBtn(t('lcd.init'), 'Init', () => callbacks.onAction?.('initPatch'));
   const toneBtn = mkBtn('TONE', 'Tone', () => callbacks.onAction?.('tabTone'));
   const drumBtn = mkBtn('DRUM', 'Drum Kit', () => callbacks.onAction?.('tabDrum'));
@@ -122,8 +113,7 @@ export function mountTopLcdBar(hostEl, bridge, callbacks = {}) {
   syncModeButtons();
 
   return {
-    el: bar,
-    lcd,
+    el: bar, lcd,
     mountTelemetry({ gateEl, compareBtn, voiceLedsEl } = {}) {
       if (gateEl) leftSlot.appendChild(gateEl);
       actionsStack.replaceChildren(...[compareBtn].filter(Boolean));
@@ -131,10 +121,11 @@ export function mountTopLcdBar(hostEl, bridge, callbacks = {}) {
     },
     sync() { syncMenuPresets(); syncModeButtons(); lcd?.repaint?.(); },
     setLocale() {
-      initBtn.textContent = t('lcd.init');
-      panicBtn.textContent = t('lcd.panic');
+      prevBtn.title = t('lcd.prev'); prevBtn.setAttribute('aria-label', t('lcd.prev'));
+      nextBtn.title = t('lcd.next'); nextBtn.setAttribute('aria-label', t('lcd.next'));
+      initBtn.textContent = t('lcd.init'); panicBtn.textContent = t('lcd.panic');
       lcd?.repaint?.();
     },
-    destroy() { lcd?.destroy?.(); bar.remove(); },
+    destroy() { unsubBus?.(); lcd?.destroy?.(); bar.remove(); },
   };
 }

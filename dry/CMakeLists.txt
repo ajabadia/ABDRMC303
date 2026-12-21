@@ -42,6 +42,7 @@ target_link_libraries(abdrmc303_engine PUBLIC
     ABDShared::PluginWrapper
 )
 
+set(ABD_EMBED_EXCLUDE_WASM ON CACHE BOOL "" FORCE)
 abd_add_synth_plugin(
     TARGET ABDRMC303
     OUTPUT_NAME "ABDRMC303"
@@ -61,14 +62,22 @@ if(WIN32 AND TARGET ABDRMC303_Standalone AND EXISTS "${MC303_ROOT}/Assets/icons/
 endif()
 
 set(MC303_ROM_BANK_SIDECAR "${MC303_ROOT}/roland_mc303.abdbank")
-if(EXISTS "${MC303_ROM_BANK_SIDECAR}")
-    foreach(_mc303_tgt IN ITEMS ABDRMC303_Standalone ABDRMC303_VST3 ABDRMC303_CLAP)
-        if(TARGET ${_mc303_tgt})
+set(MC303_VA_BANK_SIDECAR "${MC303_ROOT}/Assets/FactoryBanks/mc303_va_synthetic.abdbank")
+foreach(_mc303_tgt IN ITEMS ABDRMC303_Standalone ABDRMC303_VST3 ABDRMC303_CLAP ABDRMC303_VST2)
+    if(TARGET ${_mc303_tgt})
+        if(EXISTS "${MC303_ROM_BANK_SIDECAR}")
             add_custom_command(TARGET ${_mc303_tgt} POST_BUILD
                 COMMAND ${CMAKE_COMMAND} -E make_directory "$<TARGET_FILE_DIR:${_mc303_tgt}>/FactoryBanks/ABDRMC303"
                 COMMAND ${CMAKE_COMMAND} -E copy_if_different "${MC303_ROM_BANK_SIDECAR}" "$<TARGET_FILE_DIR:${_mc303_tgt}>/FactoryBanks/ABDRMC303/roland_mc303.abdbank"
                 COMMENT "Staging roland_mc303.abdbank sidecar seed next to ${_mc303_tgt}"
             )
         endif()
-    endforeach()
-endif()
+        if(EXISTS "${MC303_VA_BANK_SIDECAR}")
+            add_custom_command(TARGET ${_mc303_tgt} POST_BUILD
+                COMMAND ${CMAKE_COMMAND} -E make_directory "$<TARGET_FILE_DIR:${_mc303_tgt}>/FactoryBanks/ABDRMC303"
+                COMMAND ${CMAKE_COMMAND} -E copy_if_different "${MC303_VA_BANK_SIDECAR}" "$<TARGET_FILE_DIR:${_mc303_tgt}>/FactoryBanks/ABDRMC303/mc303_va_synthetic.abdbank"
+                COMMENT "Staging mc303_va_synthetic.abdbank sidecar seed next to ${_mc303_tgt}"
+            )
+        endif()
+    endif()
+endforeach()

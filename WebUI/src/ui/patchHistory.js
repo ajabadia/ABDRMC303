@@ -1,4 +1,4 @@
-import { createHistoryManager } from '@abdsynths/shared/components';
+import { createHistoryManager } from '@abdsynths/shared/utils/HistoryManager.js';
 import { safeSetBridgeParam } from '@abdsynths/shared/components/unit-kit';
 
 const stripTransient = (raw = {}) => {

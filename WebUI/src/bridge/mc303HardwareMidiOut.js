@@ -1,6 +1,4 @@
-import {
-  MC303_ALL_PARAM_SPECS, buildMc303DrumPadBlock,
-} from '@abdsynths/shared/components/synth-engines';
+import { MC303_ALL_PARAM_SPECS, buildMc303DrumPadBlock } from '@abdsynths/shared/components/SynthEngines/Mc303/mc303Blocks.js';
 import rolandMc303Spec from '@abdsynths/shared/contracts/roland_mc303_parameter_spec.json' with { type: 'json' };
 import { kitSpecToNorm } from '@abdsynths/shared/components/unit-kit';
 
@@ -25,6 +23,9 @@ function toWireVal(contractParam, uiSpec, value) {
     return Math.max(contractParam.min ?? 0, Math.min(contractParam.max ?? 127, Math.round(value)));
   }
   const norm = uiSpec ? kitSpecToNorm(uiSpec, value) : Math.max(0, Math.min(1, Number(value) || 0));
+  if (contractParam.wire === 'Nrpn' && contractParam.nrpnMsb === 1) {
+    return Math.max(14, Math.min(114, Math.round(14 + norm * 100)));
+  }
   return Math.max(0, Math.min(127, Math.round(norm * 127)));
 }
 

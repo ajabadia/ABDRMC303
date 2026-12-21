@@ -23,8 +23,25 @@ export function bindMc303StandaloneSubscriptions({ bridge, hud, topLcd, getPanel
       });
     }),
   ];
+
+  let unlockCleanup = null;
+  if (!bridge.isNative && typeof window !== 'undefined') {
+    const onFirstGesture = () => {
+      unlockCleanup?.();
+      void bridge.initAudio?.();
+    };
+    window.addEventListener('pointerdown', onFirstGesture, { passive: true });
+    window.addEventListener('keydown', onFirstGesture, { passive: true });
+    unlockCleanup = () => {
+      window.removeEventListener('pointerdown', onFirstGesture);
+      window.removeEventListener('keydown', onFirstGesture);
+      unlockCleanup = null;
+    };
+  }
+
   if (typeof navigator !== 'undefined' && typeof navigator.requestMIDIAccess === 'function') void hwDiscovery.scan(260);
   return () => {
+    unlockCleanup?.();
     if (rafId && typeof cancelAnimationFrame === 'function') cancelAnimationFrame(rafId);
     rafId = 0; pendingTel = null;
     unsubs.forEach((u) => u?.());

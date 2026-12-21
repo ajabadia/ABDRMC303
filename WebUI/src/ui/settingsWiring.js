@@ -1,4 +1,4 @@
-import { createGlobalSettingsModal } from '@abdsynths/shared/components';
+import { createGlobalSettingsModal } from '@abdsynths/shared/components/AudioMidiSettings/GlobalSettingsModal.js';
 import { createWorkspaceStorageDriver } from '@abdsynths/shared/utils/BanksStorage/index.js';
 
 export function createMc303SettingsController(bridge, hooks = {}) {
@@ -36,13 +36,24 @@ export function createMc303SettingsController(bridge, hooks = {}) {
         inp.onmidimessage = (ev) => {
           if (!enabledInputs.has(inp.name) || !ev?.data?.length) return;
           const [st, d1 = 0, d2 = 0] = ev.data;
+          if (st === 0xf0) {
+            bridge.recordSysEx?.('RX', Array.from(ev.data, (b) => b.toString(16).padStart(2, '0').toUpperCase()).join(' '));
+            return;
+          }
           const cmd = st & 0xf0;
           if (cmd === 0x90 && d2 > 0) bridge.noteOn?.(d1, d2 / 127);
           else if (cmd === 0x80 || (cmd === 0x90 && d2 === 0)) bridge.noteOff?.(d1);
+          else if (cmd === 0xb0) {
+            if (d1 === 1) bridge.setModWheel?.(d2 / 127);
+            else if (d1 === 64) bridge.setSustainPedal?.(d2 >= 64);
+            else if (d1 === 120 || d1 === 123) bridge.allNotesOff?.();
+          } else if (cmd === 0xe0) bridge.setPitchBend?.((((d2 << 7) | d1) - 8192) / 8192);
+          else if (cmd === 0xc0) void bridge.loadFactoryPreset?.(d1);
         };
         boundWebMidiInputs.push(inp);
       });
-      if (outputs[0]) bridge.setMidiOutPort?.(outputs[0]);
+      const preferredOut = outputs.find((o) => /mc-?303/i.test(o.name || '')) || (!hooks.isHardwareConnected?.() ? outputs[0] : null);
+      if (preferredOut) bridge.setMidiOutPort?.(preferredOut);
       cachedMidi = {
         isStandalone: true,
         inputs: inputs.map((p) => ({ id: p.id || p.name, name: p.name, enabled: enabledInputs.has(p.name) })),
@@ -95,6 +106,11 @@ export function createMc303SettingsController(bridge, hooks = {}) {
         if (enabledInputs.has(t.name)) enabledInputs.delete(t.name);
         else enabledInputs.add(t.name);
         cachedMidi.inputs = cachedMidi.inputs.map((p) => ({ ...p, enabled: enabledInputs.has(p.name) }));
+        void bridge.setAudioMidiSettings?.({
+          audioDeviceIndex: Number(cachedAudio.currentAudioDevice) || 0, audioDevice: cachedAudio.currentAudioDevice,
+          sampleRate: cachedAudio.currentSampleRate, bufferSize: cachedAudio.currentBufferSize,
+          enabledMidiInputs: Array.from(enabledInputs),
+        });
         modal.render?.();
       }
     },

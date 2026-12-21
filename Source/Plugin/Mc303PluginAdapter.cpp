@@ -30,12 +30,14 @@ Abdrmc303PluginEngine::Abdrmc303PluginEngine()
     engine_.prepare(48000.0, 512);
     probe_.prepare(48000.0);
     syncStoreFromEngine();
+    updateCachedPresetNameLocked();
 }
 
 void Abdrmc303PluginEngine::prepare(double sampleRate, int maxBlockSize) noexcept
 {
     std::lock_guard<std::mutex> lk(engineMutex_);
     sampleRate_ = (sampleRate > 1000.0) ? sampleRate : 48000.0;
+    sampleRateAtomic_.store(sampleRate_, std::memory_order_release);
     engine_.prepare(sampleRate_, maxBlockSize);
     probe_.setSampleRate(sampleRate_);
 }
@@ -59,18 +61,18 @@ Abdrmc303PluginEngine::getControlInputDescriptors(std::size_t& outCount) const n
 }
 void Abdrmc303PluginEngine::setControlInputs(const float* v, std::size_t n) noexcept
 {
-    std::lock_guard<std::mutex> lk(engineMutex_);
-    engine_.setControlInputs(v, n);
+    std::unique_lock<std::mutex> lk(engineMutex_, std::try_to_lock);
+    if (lk.owns_lock()) engine_.setControlInputs(v, n);
 }
 void Abdrmc303PluginEngine::clearControlInputs() noexcept
 {
-    std::lock_guard<std::mutex> lk(engineMutex_);
-    engine_.clearControlInputs();
+    std::unique_lock<std::mutex> lk(engineMutex_, std::try_to_lock);
+    if (lk.owns_lock()) engine_.clearControlInputs();
 }
 void Abdrmc303PluginEngine::setTransportContext(const abd::engines::EngineTransportContext& ctx) noexcept
 {
-    std::lock_guard<std::mutex> lk(engineMutex_);
-    engine_.setTransportContext(ctx);
+    std::unique_lock<std::mutex> lk(engineMutex_, std::try_to_lock);
+    if (lk.owns_lock()) engine_.setTransportContext(ctx);
 }
 
 int Abdrmc303PluginEngine::getFactoryPresetCount() const noexcept
@@ -96,6 +98,7 @@ bool Abdrmc303PluginEngine::loadFactoryPreset(int index) noexcept
     if (ok)
     {
         syncStoreFromEngine();
+        updateCachedPresetNameLocked();
         drumMode_.store(engine_.isActiveStateDrumMode(), std::memory_order_relaxed);
     }
     return ok;
