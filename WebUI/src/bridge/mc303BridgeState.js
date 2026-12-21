@@ -76,7 +76,8 @@ export function createMc303BridgeState({ specs, initialPresets, rpc, isNative, w
       wasmBridge.post({ type: 'RAW_MIDI', bytes: [0xc0, clamped & 0x7f] });
       wasmBridge.post({ type: 'GET_STATE_JSON' });
     } else {
-      applyStateJson(await rpc('loadFactoryPreset', { index: clamped }));
+      await rpc('loadFactoryPreset', { index: clamped });
+      applyStateJson(await rpc('getEngineStateJson', {}));
       if (isDrum) await refreshActiveDrumKit();
       else activeDrumKit = { kitName: '', slotsByNote: new Map(), notes: [] };
     }

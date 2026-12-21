@@ -65,6 +65,27 @@ std::string Abdrmc303PluginEngine::handleCustomBridgeCall(std::string_view metho
         return os.str();
     }
 
+    // Engine-domain RPCs: values are physical (Hz, ms, dB-like sends), as used by the WebUI.
+    if (method == "getEngineStateJson")
+        return engine_.serializeStateJson();
+
+    if (method == "setEngineStateJson")
+    {
+        if (!parsed || !args.isObject()) return "{\"ok\":false}";
+        const std::string sj = args["stateJson"].getWithDefault<std::string>("");
+        if (!deserializeEngineStateJson(sj)) return "{\"ok\":false}";
+        return "{\"ok\":true}";
+    }
+
+    if (method == "setEngineParamByKey")
+    {
+        if (!parsed || !args.isObject()) return "{\"ok\":false}";
+        const std::string key = args["key"].getWithDefault<std::string>("");
+        const float val = static_cast<float>(args["value"].getWithDefault<double>(0.0));
+        if (!setEngineParamByKey(key, val)) return "{\"ok\":false}";
+        return "{\"ok\":true}";
+    }
+
     if (method == "noteOn")
     {
         if (!parsed || !args.isObject()) return "{\"ok\":false}";

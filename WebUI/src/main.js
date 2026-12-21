@@ -142,6 +142,7 @@ export async function mountStandaloneMc303(rootEl, options = {}) {
     hwDiscovery.destroy(); patchHistory?.destroy(); settings.destroy(); panel?.destroy?.(); kbd?.destroy?.(); hud.destroy(); themeMgr.destroy();
     if (!options.bridge) bridge.destroy?.();
   });
+  document.body?.classList.add('is-ready');
   return { shell, panel, bridge, kbd, topLcd, blockDrawer, settings, destroy: () => shell.destroy() };
 }
 

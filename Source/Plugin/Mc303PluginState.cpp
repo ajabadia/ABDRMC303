@@ -71,6 +71,25 @@ bool Abdrmc303PluginEngine::setParamByKey(std::string_view key, float value) noe
     return ok;
 }
 
+bool Abdrmc303PluginEngine::setEngineParamByKey(std::string_view key, float value) noexcept
+{
+    if (!std::isfinite(value)) return false;
+    std::lock_guard<std::mutex> lk(engineMutex_);
+    const bool ok = engine_.setParamByKey(key, value);
+    if (ok) syncStoreFromEngine();
+    drumMode_.store(engine_.isActiveStateDrumMode(), std::memory_order_relaxed);
+    return ok;
+}
+
+bool Abdrmc303PluginEngine::deserializeEngineStateJson(std::string_view jsonText) noexcept
+{
+    std::lock_guard<std::mutex> lk(engineMutex_);
+    const bool ok = engine_.deserializeStateJson(jsonText);
+    if (ok) syncStoreFromEngine();
+    drumMode_.store(engine_.isActiveStateDrumMode(), std::memory_order_relaxed);
+    return ok;
+}
+
 bool Abdrmc303PluginEngine::getParamByKey(std::string_view key, float& outValue) const noexcept
 {
     std::lock_guard<std::mutex> lk(engineMutex_);

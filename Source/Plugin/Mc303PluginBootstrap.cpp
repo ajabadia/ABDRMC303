@@ -11,23 +11,11 @@
 
 namespace abd::mc303::plugin
 {
-#if defined(ABDRMC303_HAS_EMBEDDED_VA_BANK)
-extern const unsigned char kMc303VaSyntheticAbdbank[];
-extern const std::size_t kMc303VaSyntheticAbdbankSize;
-#endif
 
 bool Abdrmc303PluginEngine::bootstrapWorkspaceAndMountBank()
 {
 #if defined(ABDRMC303_HAS_WORKSPACE_SEEDER)
     std::vector<abd::plugin::FactoryBankSeed> seeds;
-    abd::plugin::FactoryBankSeed vaSeed;
-    vaSeed.filename = "mc303_va_synthetic.abdbank";
-#if defined(ABDRMC303_HAS_EMBEDDED_VA_BANK)
-    vaSeed.embeddedData = kMc303VaSyntheticAbdbank;
-    vaSeed.embeddedSize = kMc303VaSyntheticAbdbankSize;
-#endif
-    seeds.push_back(std::move(vaSeed));
-
     abd::plugin::FactoryBankSeed romSeed;
     romSeed.filename = "roland_mc303.abdbank";
     seeds.push_back(std::move(romSeed));

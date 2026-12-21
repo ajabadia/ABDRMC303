@@ -1,9 +1,10 @@
 import { base64ToBytes, readZipEntriesAsync } from '@abdsynths/bank-manager-workspace';
 
-export const MC303_SCOPE_MODELS = ['abd-rmc303', 'roland-mc303'];
+export const MC303_SCOPE_MODELS = ['abd-rmc303', 'roland-mc303', 'abd-mcx0x'];
 export const MC303_CATALOG = [
   { modelId: 'abd-rmc303', modelName: 'ABDRMC303', brand: 'ABDSynths' },
   { modelId: 'roland-mc303', modelName: 'Roland MC-303', brand: 'Roland' },
+  { modelId: 'abd-mcx0x', modelName: 'ABDMCX0X', brand: 'ABDSynths' },
 ];
 
 export async function readManifestFromZip(bytes) {

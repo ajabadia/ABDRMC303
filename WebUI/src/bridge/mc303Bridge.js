@@ -9,6 +9,35 @@ import { createWasmArpRunner } from './mc303WasmArp.js';
 
 export { buildMc303ModeSysEx, buildSoundModuleModeSysEx } from './mc303SysEx.js';
 
+const ENGINE_STATE_MARKER = 'stateDomain';
+const ENGINE_STATE_VALUE = 'engine';
+
+function parseStateObject(stateJson) {
+  try {
+    const obj = JSON.parse(stateJson);
+    return obj && typeof obj === 'object' && !Array.isArray(obj) ? obj : null;
+  } catch {
+    return null;
+  }
+}
+
+// Mark engine-unit state, so old registry-unit saves can be told apart.
+export function stampEngineState(stateJson) {
+  const obj = parseStateObject(stateJson);
+  if (!obj) return stateJson;
+  obj[ENGINE_STATE_MARKER] = ENGINE_STATE_VALUE;
+  return JSON.stringify(obj);
+}
+
+// Remove the marker. Report whether the state is in the engine domain.
+export function splitEngineStateMarker(stateJson) {
+  const obj = parseStateObject(stateJson);
+  if (!obj || !(ENGINE_STATE_MARKER in obj)) return { engineStateJson: stateJson, isEngineDomain: false };
+  const isEngineDomain = obj[ENGINE_STATE_MARKER] === ENGINE_STATE_VALUE;
+  delete obj[ENGINE_STATE_MARKER];
+  return { engineStateJson: JSON.stringify(obj), isEngineDomain };
+}
+
 export function createMc303Bridge(options = {}) {
   const win = typeof window !== 'undefined' ? window : null;
   const hostKind = detectHostKind(win);
@@ -102,7 +131,7 @@ export function createMc303Bridge(options = {}) {
       if (!Number.isFinite(num)) return;
       state[key] = num;
       if (wasmBridge) wasmBridge.post({ type: 'SET_STATE_JSON', stateJson: JSON.stringify({ params: { [key]: num } }) });
-      else void rpc('setParamByKey', { key, value: num });
+      else void rpc('setEngineParamByKey', { key, value: num });
       if (midi.getRouteMode() !== 'int') {
         for (const m of encodeMc303ParamMidiMessages(key, num, midi.getTargetMidiChannel(), midi.getHardwareDeviceId())) midi.sendExternalMidi(m);
       }
@@ -111,12 +140,16 @@ export function createMc303Bridge(options = {}) {
     getParam: (key) => state[key],
     getState: () => ({ ...state, presetIndex: model.getPresetIndex(), presetName: model.getPresetName() }),
     async getStateJson() {
-      const res = await rpc('getStateJson', {});
-      return typeof res === 'string' ? res : JSON.stringify(state);
+      const res = await rpc('getEngineStateJson', {});
+      // A fallback from the WebUI state holds registry units, so it is not stamped.
+      return typeof res === 'string' ? stampEngineState(res) : JSON.stringify(state);
     },
     async setStateJson(stateJson) {
-      if (wasmBridge) wasmBridge.post({ type: 'SET_STATE_JSON', stateJson });
-      else await rpc('setStateJson', { stateJson });
+      const { engineStateJson, isEngineDomain } = splitEngineStateMarker(stateJson);
+      if (wasmBridge) wasmBridge.post({ type: 'SET_STATE_JSON', stateJson: engineStateJson });
+      // Saves made before the engine-domain change hold registry units (0..127): load them via the registry RPC.
+      else if (isEngineDomain) await rpc('setEngineStateJson', { stateJson: engineStateJson });
+      else await rpc('setStateJson', { stateJson: engineStateJson });
       stateCbs.forEach((cb) => cb({ ...state, presetIndex: model.getPresetIndex(), presetName: model.getPresetName() }));
     },
     async getAudioMidiDevices() {

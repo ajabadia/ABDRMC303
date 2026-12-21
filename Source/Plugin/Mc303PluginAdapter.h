@@ -97,6 +97,9 @@ public:
     bool bootstrapWorkspaceAndMountBank();
 
     void syncStoreFromEngine() noexcept;
+    // Engine-unit (physical) writes used by the WebUI. Each one takes the lock and refreshes drumMode_.
+    bool setEngineParamByKey(std::string_view key, float value) noexcept;
+    bool deserializeEngineStateJson(std::string_view jsonText) noexcept;
 
 private:
     void applyPendingProgramChangeLocked() noexcept;

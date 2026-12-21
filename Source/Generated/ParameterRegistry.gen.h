@@ -106,7 +106,7 @@ inline constexpr std::array<ParamSpec, kParameterCount> kParameters {{
     { 77u, "drum.padReverb", "Drum Pad Reverb", "DrumKit", 0.0f, 127.0f, 40.0f, -1, 74, 0u, false },
     { 78u, "drum.padChorus", "Drum Pad Chorus", "DrumKit", 0.0f, 127.0f, 0.0f, -1, 75, 0u, false },
     { 79u, "drum.padMuteGroup", "Drum Pad Mute Group", "DrumKit", 0.0f, 4.0f, 0.0f, -1, 76, 2u, true },
-    { 80u, "drum.padWave", "Drum Pad Wave", "DrumKit", 0.0f, 297.0f, 0.0f, -1, 77, 1u, true },
+    { 80u, "drum.padWave", "Drum Pad Wave", "DrumKit", 0.0f, 127.0f, 0.0f, -1, 77, 1u, true },
     { 81u, "drum.padTrigger", "Drum Pad Trigger", "DrumKit", 0.0f, 1.0f, 0.0f, -1, 78, 2u, true },
     { 82u, "drum.padCutoff", "Drum Pad CUTOFF", "DrumKit", 0.0f, 127.0f, 127.0f, -1, 79, 0u, false },
     { 83u, "drum.padResonance", "Drum Pad RESO", "DrumKit", 0.0f, 127.0f, 0.0f, -1, 80, 0u, false },

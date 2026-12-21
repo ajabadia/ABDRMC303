@@ -6,7 +6,7 @@
 import '@abdsynths/shared/components/Arpeggiator/styles/groove-arpeggiator-modal.css';
 import '@abdsynths/shared/assets/styles/components/mpc-pad-matrix.css';
 import '@abdsynths/shared/assets/styles/components/mpc-pad-modal.css';
-import { GrooveArpeggiatorModal, PianoRollModal } from '@abdsynths/shared/components';
+import { GrooveArpeggiatorModal, MidiMonitorModal, PianoRollModal } from '@abdsynths/shared/components';
 import { MpcPadModal } from '@abdsynths/shared/components/Pads/MpcPadModal.js';
 import { attachMc303ImportBar } from './mc303ImportBar.js';
 import { createMc303ChordController } from './mc303ChordModal.js';
@@ -18,6 +18,7 @@ export function createMc303ToolsController(bridge, getLocale, { onNoteSelect } =
   let arpModal = null;
   let pr = null;
   let padModal = null;
+  let midiMon = null;
   const chordCtrl = createMc303ChordController(bridge, getLocale);
   let lastPadSig = '';
   let timer = null;
@@ -162,8 +163,17 @@ export function createMc303ToolsController(bridge, getLocale, { onNoteSelect } =
     padModal.open(0);
   }
 
+  function openMidiMonitor() {
+    if (!midiMon) {
+      midiMon = new MidiMonitorModal({ id: 'mc303-midi-monitor', title: 'ABDRMC-303 — MIDI Monitor', locale: getLocale() });
+      midiMon.wrapBridge(bridge, { dir: 'int', source: 'ABDRMC303' });
+    }
+    midiMon.toggle();
+  }
+
   function setLocale(nextLoc) {
     chordCtrl.setLocale(nextLoc);
+    midiMon?.setLocale?.(nextLoc);
     if (padModal) { padModal.setLocale(nextLoc); syncPads(true); }
   }
 
@@ -173,10 +183,11 @@ export function createMc303ToolsController(bridge, getLocale, { onNoteSelect } =
     arpModal?.destroy?.(); arpModal = null;
     pr?.destroy?.(); pr = null;
     padModal?.destroy?.(); padModal = null;
+    midiMon?.destroy?.(); midiMon = null;
   }
 
   return {
     openArpeggiator, openChordMemory: () => chordCtrl.open(), recordChordNote: (n, on) => chordCtrl.recordNote(n, on),
-    openPianoRoll, openMpcPads, syncPads, setLocale, destroy,
+    openPianoRoll, openMpcPads, openMidiMonitor, syncPads, setLocale, destroy,
   };
 }
