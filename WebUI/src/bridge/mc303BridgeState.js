@@ -1,3 +1,5 @@
+import { parseRpcResult as parse } from './rpcResult.js';
+
 export function createMc303BridgeState({ specs, initialPresets, rpc, isNative, wasmBridge, autoStart, onState, onPresets, onTelemetry }) {
   const state = {};
   for (const sp of specs) state[sp.key] = sp.defaultValue ?? 0;
@@ -9,7 +11,6 @@ export function createMc303BridgeState({ specs, initialPresets, rpc, isNative, w
   const getPresetName = () => factoryPresets[presetIndex]?.name || `Preset ${presetIndex + 1}`;
   const emitState = () => onState({ ...state, presetIndex, presetName: getPresetName() });
   const emitPresets = () => onPresets(factoryPresets);
-  const parse = (res) => (typeof res === 'string' ? JSON.parse(res) : res);
 
   const applyStateJson = (raw) => {
     try {

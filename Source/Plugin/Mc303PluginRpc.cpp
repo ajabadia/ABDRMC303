@@ -281,7 +281,8 @@ std::string Abdrmc303PluginEngine::handleCustomBridgeCall(std::string_view metho
         return os.str();
     }
 
-    return "{}";
+    if (method == "getTelemetryJson") return getTelemetryJson();
+    return "{\"ok\":false,\"error\":\"unknown_method\"}";
 }
 
 } // namespace abd::mc303::plugin

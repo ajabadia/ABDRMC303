@@ -53,6 +53,7 @@ void Abdrmc303PluginEngine::reset() noexcept
 
 const char* Abdrmc303PluginEngine::getEngineTypeId() const noexcept { return engine_.getEngineTypeId(); }
 const char* Abdrmc303PluginEngine::getEngineDisplayName() const noexcept { return engine_.getEngineDisplayName(); }
+abd::engines::EngineDescriptor Abdrmc303PluginEngine::getDescriptor() const noexcept { return engine_.getDescriptor(); }
 
 const abd::engines::EngineControlInputDescriptor*
 Abdrmc303PluginEngine::getControlInputDescriptors(std::size_t& outCount) const noexcept

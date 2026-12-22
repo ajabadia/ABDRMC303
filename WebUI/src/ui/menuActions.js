@@ -55,6 +55,8 @@ export function createMc303MenuActionHandler(ctx) {
     else if (action === 'openChordMemory') toolsModals.openChordMemory?.();
     else if (action === 'openPianoRoll') toolsModals.openPianoRoll();
     else if (action === 'openMpcPads') toolsModals.openMpcPads();
+    else if (action === 'openMidiEffects') toolsModals.openMidiEffects?.();
+    else if (action === 'openMidiLearn') toolsModals.openMidiLearn?.();
     else if (action === 'openMidiMonitor') toolsModals.openMidiMonitor?.();
   };
 }

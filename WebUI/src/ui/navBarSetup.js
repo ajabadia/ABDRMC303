@@ -49,6 +49,8 @@ export function buildMc303NavMenus({ bulkEnabled = false, isDrum = false } = {})
         { label: 'Chord Memory...', labelEs: 'Memoria de Acordes (Chord)...', action: 'openChordMemory', shortcut: 'Ctrl+Shift+C' },
         { label: 'Piano Roll (Sequencer)...', labelEs: 'Piano Roll (Secuenciador)...', action: 'openPianoRoll', shortcut: 'Ctrl+P' },
         { label: '16 Pads (MPC 4x4)...', labelEs: 'Matriz 16 Pads (MPC 4x4)...', action: 'openMpcPads', shortcut: 'Ctrl+Shift+P' },
+        { label: 'MIDI Effects (FX Rack)...', labelEs: 'Efectos MIDI (Rack FX)...', action: 'openMidiEffects', shortcut: 'Ctrl+Shift+M' },
+        { label: 'MIDI Learn...', labelEs: 'MIDI Learn...', action: 'openMidiLearn', shortcut: 'Ctrl+L' },
         { separator: true },
         { label: 'Diagnostic Probe', labelEs: 'Sonda de Diagnóstico', action: 'diagnosticProbe' },
         { label: 'Live SysEx Inspector', labelEs: 'Inspector SysEx en Vivo', action: 'sysexInspector', shortcut: 'Ctrl+I' },

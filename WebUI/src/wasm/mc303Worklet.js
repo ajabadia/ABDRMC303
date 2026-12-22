@@ -18,6 +18,7 @@ class Mc303WorkletProcessor extends AudioWorkletProcessor {
     this.probePhase = 0;
     this.probeSampleCounter = 0;
     this.sr = 48000;
+    this.heldNotes = new Set();
     this.port.onmessage = (ev) => this.handleMessage(ev.data);
   }
 
@@ -101,9 +102,9 @@ class Mc303WorkletProcessor extends AudioWorkletProcessor {
     if (d.type === 'INIT_WASM') { void this.initWasm(d.binary, d.sampleRate); return; }
     const w = this.wasm;
     if (!this.isReady || !w || !this.handle) return;
-    if (d.type === 'NOTE_ON') w.abd_wasm_note_on(this.handle, d.note | 0, Number(d.velocity) || 0.85);
-    else if (d.type === 'NOTE_OFF') w.abd_wasm_note_off(this.handle, d.note | 0);
-    else if (d.type === 'ALL_NOTES_OFF') w.abd_wasm_all_notes_off(this.handle);
+    if (d.type === 'NOTE_ON') { this.heldNotes.add(d.note | 0); w.abd_wasm_note_on(this.handle, d.note | 0, Number(d.velocity) || 0.85); }
+    else if (d.type === 'NOTE_OFF') { this.heldNotes.delete(d.note | 0); w.abd_wasm_note_off(this.handle, d.note | 0); }
+    else if (d.type === 'ALL_NOTES_OFF') { this.heldNotes.clear(); w.abd_wasm_all_notes_off(this.handle); }
     else if (d.type === 'SET_PARAM_INDEX') w.abd_wasm_set_param(this.handle, d.index >>> 0, Number(d.value) || 0);
     else if (d.type === 'RAW_MIDI' && Array.isArray(d.bytes) && d.bytes.length > 0 && d.bytes.length <= 16) {
       if (this.HEAPU8.buffer !== w.memory.buffer) this._syncViews();
@@ -160,10 +161,16 @@ class Mc303WorkletProcessor extends AudioWorkletProcessor {
     }
     if (++this.telCounter >= 10) {
       this.telCounter = 0;
+      let activeVoices = this.heldNotes.size;
+      if (typeof this.wasm.abd_wasm_get_telemetry_json === 'function') {
+        const tJson = this._readCStr(this.wasm.abd_wasm_get_telemetry_json(this.handle));
+        const m = /"activeVoices":(\d+)/.exec(tJson);
+        if (m) activeVoices = Number(m[1]) || 0;
+      }
       const scope = [];
       const step = Math.max(1, (n / 64) | 0);
       for (let i = 0; i < n && scope.length < 64; i += step) scope.push(outL[i]);
-      this.port.postMessage({ type: 'TELEMETRY', peakL: pkL, peakR: pkR, scope });
+      this.port.postMessage({ type: 'TELEMETRY', peakL: pkL, peakR: pkR, activeVoices, scope });
     }
     return true;
   }

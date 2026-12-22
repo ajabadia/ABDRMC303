@@ -1,6 +1,7 @@
 {
   "name": "abdrmc303",
   "version": "0.1.0",
+  "private": true,
   "description": "ABDRMC-303 — Roland MC-303 Groovebox Sound Module Synthesizer",
   "type": "module",
   "scripts": {
@@ -9,6 +10,10 @@
     "preview": "vite preview",
     "test": "vitest run",
     "test:watch": "vitest"
+  },
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/ajabadia/ABDRMC303.git"
   },
   "author": "ajabadia",
   "license": "UNLICENSED",

@@ -12,6 +12,7 @@ import { PianoRollModal } from '@abdsynths/shared/components/PianoRoll/pianoRoll
 import { MpcPadModal } from '@abdsynths/shared/components/Pads/MpcPadModal.js';
 import { attachMc303ImportBar } from './mc303ImportBar.js';
 import { createMc303ChordController } from './mc303ChordModal.js';
+import { createMc303MidiFx } from './mc303MidiFx.js';
 
 const MC303_ARP_RATES = ['1/2', '1/4', '1/8 D', '1/8', '1/8 S', '1/8 T', '1/16', '1/16 S', '1/16 T', '1/32']
   .map((id) => ({ id, label: id, stepsPerBeat: id.startsWith('1/32') ? 8 : id.startsWith('1/16') ? 4 : id.startsWith('1/8') ? 2 : 1 }));
@@ -19,6 +20,7 @@ const MC303_ARP_RATES = ['1/2', '1/4', '1/8 D', '1/8', '1/8 S', '1/8 T', '1/16',
 export function createMc303ToolsController(bridge, getLocale, { onNoteSelect } = {}) {
   let arpModal = null, pr = null, padModal = null, midiMon = null, lastPadSig = '', timer = null, bpm = 120;
   const chordCtrl = createMc303ChordController(bridge, getLocale);
+  const midiFx = createMc303MidiFx(bridge, getLocale, { bpm });
   const transpose = { mode: false, offset: 0 };
   const seqState = { bars: 1, ppq: 96, mode: 'chromatic', notes: [] };
 
@@ -40,11 +42,11 @@ export function createMc303ToolsController(bridge, getLocale, { onNoteSelect } =
     pr?.setPlaying?.(true);
     timer = setInterval(() => {
       const next = tick + 4;
-      for (const [n, offTick] of activeOff.entries()) if (tick >= offTick) { bridge.noteOff?.(n); activeOff.delete(n); }
+      for (const [n, offTick] of activeOff.entries()) if (tick >= offTick) { midiFx.noteOff(n); activeOff.delete(n); }
       for (const n of notes) {
         if (n.startTick >= tick && n.startTick < next) {
           const nn = Math.max(0, Math.min(127, n.midiNote + transpose.offset));
-          bridge.noteOn?.(nn, (n.velocity || 100) / 127);
+          midiFx.noteOn(nn, (n.velocity || 100) / 127);
           activeOff.set(nn, n.startTick + n.durationTicks);
         }
       }
@@ -83,7 +85,7 @@ export function createMc303ToolsController(bridge, getLocale, { onNoteSelect } =
             if (trBtn) { trBtn.setAttribute('aria-pressed', 'false'); trBtn.textContent = `TRANSPOSE ${transpose.offset >= 0 ? '+' : ''}${transpose.offset}`; }
             return;
           }
-          if (down) bridge.noteOn?.(note, 0.85); else bridge.noteOff?.(note);
+          if (down) midiFx.noteOn(note, 0.85); else midiFx.noteOff(note);
         },
         onClose: () => { stopPlayback(); const cur = pr?.getSequence?.(); if (cur) Object.assign(seqState, cur); },
       });
@@ -116,8 +118,8 @@ export function createMc303ToolsController(bridge, getLocale, { onNoteSelect } =
     if (!padModal) {
       padModal = new MpcPadModal({
         partIndex: 0, locale: getLocale(), bpm,
-        onPadTrigger: (_part, _idx, note, vel) => { bridge.noteOn?.(note, Math.max(0.01, Math.min(1, (vel ?? 100) / 127))); onNoteSelect?.(note); },
-        onPadRelease: (_part, _idx, note) => { bridge.noteOff?.(note); },
+        onPadTrigger: (_part, _idx, note, vel) => { midiFx.noteOn(note, Math.max(0.01, Math.min(1, (vel ?? 100) / 127))); onNoteSelect?.(note); },
+        onPadRelease: (_part, _idx, note) => { midiFx.noteOff(note); },
       });
     }
     syncPads(true);
@@ -133,18 +135,23 @@ export function createMc303ToolsController(bridge, getLocale, { onNoteSelect } =
   }
 
   function setLocale(nextLoc) {
-    chordCtrl.setLocale(nextLoc); arpModal?.setLocale?.(nextLoc); pr?.setLocale?.(nextLoc); midiMon?.setLocale?.(nextLoc);
+    chordCtrl.setLocale(nextLoc); midiFx.setLocale(nextLoc); arpModal?.setLocale?.(nextLoc); pr?.setLocale?.(nextLoc); midiMon?.setLocale?.(nextLoc);
     if (padModal) { padModal.setLocale(nextLoc); syncPads(true); }
   }
 
   function destroy() {
-    stopPlayback(); chordCtrl.destroy();
+    stopPlayback(); chordCtrl.destroy(); midiFx.destroy();
     arpModal?.destroy?.(); arpModal = null; pr?.destroy?.(); pr = null;
     padModal?.destroy?.(); padModal = null; midiMon?.destroy?.(); midiMon = null;
   }
 
   return {
     openArpeggiator, openChordMemory: () => chordCtrl.open(), recordChordNote: (n, on) => chordCtrl.recordNote(n, on),
+    handleKeyboardNote: (n, on, vel = 0.85) => { chordCtrl.recordNote(n, on); if (on) midiFx.noteOn(n, vel); else midiFx.noteOff(n); return true; },
+    openMidiEffects: (algoId) => midiFx.openMidiEffects(algoId),
+    openMidiLearn: () => midiFx.openMidiLearn(),
+    startMidiLearn: () => midiFx.startMidiLearn(),
+    handleMidiBytes: (data, portName) => midiFx.handleMidiBytes(data, portName),
     openPianoRoll, openMpcPads, openMidiMonitor, syncPads, setLocale, destroy,
   };
 }

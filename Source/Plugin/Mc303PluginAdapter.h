@@ -57,6 +57,7 @@ public:
 
     [[nodiscard]] const char* getEngineTypeId() const noexcept override;
     [[nodiscard]] const char* getEngineDisplayName() const noexcept override;
+    [[nodiscard]] abd::engines::EngineDescriptor getDescriptor() const noexcept override;
     [[nodiscard]] bool supportsDrumMode() const noexcept override { return true; }
 
     [[nodiscard]] const abd::engines::EngineControlInputDescriptor* getControlInputDescriptors(

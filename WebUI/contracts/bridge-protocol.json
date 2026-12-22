@@ -9,6 +9,7 @@
     "loadFactoryPreset",
     "getActiveDrumKitMeta",
     "getStateJson",
+    "getSynthState",
     "setStateJson",
     "getEngineStateJson",
     "setEngineStateJson",

@@ -35,6 +35,7 @@ export function createMc303SettingsController(bridge, hooks = {}) {
       inputs.forEach((inp) => {
         inp.onmidimessage = (ev) => {
           if (!enabledInputs.has(inp.name) || !ev?.data?.length) return;
+          if (hooks.onMidiIn?.(ev.data, inp) === true) return;
           const [st, d1 = 0, d2 = 0] = ev.data;
           if (st === 0xf0) {
             bridge.recordSysEx?.('RX', Array.from(ev.data, (b) => b.toString(16).padStart(2, '0').toUpperCase()).join(' '));

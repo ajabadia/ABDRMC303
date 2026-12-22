@@ -52,6 +52,7 @@ export async function mountStandaloneMc303(rootEl, options = {}) {
   const settings = createMc303SettingsController(bridge, {
     getLocale: () => locale, getPolarity: () => polarity, getFamily: () => activeFamily,
     isHardwareConnected: () => hwDiscovery.getStatus().connected,
+    onMidiIn: (data, port) => toolsModals.handleMidiBytes?.(data, port?.name) === true,
     onLocaleChange: setLocaleAll, onSchemeChange: (sch) => applyThemeFamilyAndPolarity(activeFamily, sch),
     onThemeFamilyChange: (fam) => applyThemeFamilyAndPolarity(fam, polarity),
   });
@@ -116,20 +117,20 @@ export async function mountStandaloneMc303(rootEl, options = {}) {
   topLcd = mountTopLcdBar(shell.topStripEl, bridge, { onAction: handleMenuAction, displayBus });
   const notices = createNoticeService({ host: shell.topStripEl, t });
   panel = createMc303EnginePanel(shell.bodyEl, bridge, {
-    unitId: MC303_STANDALONE_UNIT_ID, locale, showHeaderBar: false, showPresetsTab: false, externalTelemetry: true, displayBus,
+    unitId: MC303_STANDALONE_UNIT_ID, locale, showHeaderBar: false, showTabBar: false, externalTelemetry: true, displayBus,
     onOpenDrawer: (spec, api, inst) => blockDrawer.openBlock(spec, api, inst),
     onPlayableNotesChange: (notes) => kbd?.setPlayableNotes?.(notes),
   });
   topLcd?.mountTelemetry({ gateEl: panel?.gatePill?.pillEl, compareBtn: panel?.compareBtn });
   if (panel?.voiceLedsApi?.el) { const te = panel.el?.querySelector('[role="tablist"]'); if (te) { panel.voiceLedsApi.el.style.marginLeft = 'auto'; te.appendChild(panel.voiceLedsApi.el); } }
-  topLcd?.sync();
+  topLcd?.sync(); toolsModals.startMidiLearn?.();
   if (!bridge.isNative) void bridge.refreshNativePresets?.();
   const fxHost = document.createElement('div'); fxHost.id = 'mc303-fx-rack-host';
   shell.keyboardEl?.parentElement?.insertBefore(fxHost, shell.keyboardEl); fxRack.mount(fxHost);
   kbd = mountStandaloneKeyboard(shell.keyboardEl, bridge, {
     locale,
     onNoteSelect: (n) => { if (panel?.drumView?.midiAuto && (bridge.getParam('mode.drum') ?? 0) >= 0.5) panel.drumView.selectNote(n, false); },
-    onNoteInput: (n, on) => toolsModals.recordChordNote?.(n, on),
+    onNoteInput: (n, on) => toolsModals.handleKeyboardNote?.(n, on),
   });
   const unsubFx = bridge.onStateChange?.(() => fxRack.sync());
   const syncMenus = () => shell?.navBar?.setMenus?.(buildMc303NavMenus({ bulkEnabled: bulkOn, isDrum: drumOn }));
