@@ -46,6 +46,24 @@ target_link_libraries(Mc303PluginAdapterTests PRIVATE
 )
 add_test(NAME Mc303PluginAdapterTests COMMAND Mc303PluginAdapterTests)
 
+add_executable(ABDRMC303_DrySmoke
+    Tests/Mc303DrySmoke.cpp
+    ${ABDRMC303_ADAPTER_SOURCES}
+)
+target_include_directories(ABDRMC303_DrySmoke PRIVATE
+    "${CMAKE_CURRENT_LIST_DIR}/Source"
+    "${ABDSHARED_CODE_DIR}"
+    "${ABDSHARED_CODE_DIR}/../SDKs/choc"
+)
+target_link_libraries(ABDRMC303_DrySmoke PRIVATE
+    ABDShared::Mc303Synth
+    ABDShared::SynthEngines
+    ABDShared::SynthCore
+    ABDShared::DiagnosticProbe
+    ABDShared::Testing
+)
+add_test(NAME ABDRMC303_DrySmoke COMMAND ABDRMC303_DrySmoke)
+
 add_executable(Mc303StressAndDspTests
     Tests/Mc303StressAndDspTests.cpp
     ${ABDRMC303_ADAPTER_SOURCES}
