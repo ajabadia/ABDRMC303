@@ -15,6 +15,7 @@ jobs:
     uses: ajabadia/ABDShared/.github/workflows/reusable-dsp-ci.yml@main
     with:
       test-targets: >-
+        ABDRMC303_DrySmoke
         Mc303PluginAdapterTests
         Mc303StressAndDspTests
 
@@ -87,8 +88,8 @@ jobs:
         shell: pwsh
         run: |
           $audit = "_deps\ABDShared\Scripts\hygiene\audit_line_limits.py"
-          foreach ($dir in @("WebUI", "Tests", "Source")) {
-            python $audit --root $dir
+          foreach ($dir in @("WebUI", "Tests", "Source", "Scripts")) {
+            python $audit --root $dir --strict
             if ($LASTEXITCODE -ne 0) { throw "audit_line_limits failed ($dir)" }
           }
 
