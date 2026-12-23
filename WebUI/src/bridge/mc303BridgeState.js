@@ -1,4 +1,4 @@
-import { parseRpcResult as parse } from './rpcResult.js';
+import { parseRpcResult as parse, parsePresetList } from './rpcResult.js';
 
 export function createMc303BridgeState({ specs, initialPresets, rpc, isNative, wasmBridge, autoStart, onState, onPresets, onTelemetry }) {
   const state = {};
@@ -46,9 +46,9 @@ export function createMc303BridgeState({ specs, initialPresets, rpc, isNative, w
   const refreshNativePresets = async () => {
     if (!isNative) return;
     try {
-      const obj = parse(await rpc('getFactoryPresets', {}));
-      if (Array.isArray(obj?.presets) && obj.presets.length > 0) {
-        factoryPresets = obj.presets;
+      const list = parsePresetList(await rpc('getFactoryPresets', {}));
+      if (list.length > 0) {
+        factoryPresets = list;
         emitPresets();
         emitState();
       }

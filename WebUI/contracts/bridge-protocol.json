@@ -27,6 +27,7 @@
     "getMidiChannel",
     "setDiagnosticProbe",
     "setArpConfig",
+    "handleRawMidi",
     "mountBankFromFile",
     "getBankStatus",
     "bootstrapWorkspace",
