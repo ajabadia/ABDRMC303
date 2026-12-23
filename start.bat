@@ -8,8 +8,14 @@ REM Uso: start.bat           (abre navegador por defecto en http://localhost:535
 REM      start.bat nobrowser (solo levanta Vite en http://localhost:5350)
 REM ============================================================
 
+cd /d "%~dp0"
+
 set "PORT=5350"
 set "URL=http://localhost:%PORT%"
+set "NO_BROWSER=0"
+for %%A in (%*) do (
+    if /I "%%~A"=="nobrowser" set "NO_BROWSER=1"
+)
 
 where node >nul 2>nul
 if %ERRORLEVEL% neq 0 (
@@ -28,7 +34,7 @@ echo ============================================================
 REM 1. Cerrar procesos previos que ocupen el puerto local %PORT%
 echo [1/3] Verificando y liberando puerto %PORT%...
 set "KILLED_ANY=0"
-for /f "tokens=2,5" %%a in ('netstat -aon ^| findstr ":%PORT% "') do (
+for /f "tokens=2,5" %%a in ('netstat -aon 2^>nul ^| findstr ":%PORT% "') do (
     echo %%a | findstr /R ":%PORT%$" >nul 2>&1
     if !ERRORLEVEL! EQU 0 (
         if not "%%b"=="0" (
@@ -49,7 +55,7 @@ if not exist "WebUI\src\wasm\abdrmc303_dsp.wasm" (
 )
 
 REM 2. Abrir navegador (omitir con 'start.bat nobrowser')
-if /I "%1"=="nobrowser" (
+if "%NO_BROWSER%"=="1" (
     echo [2/3] Modo nobrowser: omitiendo apertura de navegador.
 ) else (
     echo [2/3] Abriendo navegador en %URL%...
@@ -64,17 +70,22 @@ echo   Directorio WebUI: WebUI\index.html
 echo   Pulsa Ctrl+C para detener el servidor
 echo ============================================================
 
-if not exist "node_modules\.bin\vite.cmd" (
-    echo [AVISO] Dependencias workspace no enlazadas todavia en ABDRMC303.
+set "VITE_BIN="
+if exist "node_modules\.bin\vite.cmd" set "VITE_BIN=node_modules\.bin\vite.cmd"
+if not defined VITE_BIN if exist "..\node_modules\.bin\vite.cmd" set "VITE_BIN=..\node_modules\.bin\vite.cmd"
+if not defined VITE_BIN (
+    echo [ERROR] Dependencias workspace no enlazadas todavia en ABDRMC303.
     echo         Ejecuta una sola vez desde la raiz del monorepo:
     echo           cd D:\desarrollos\ABDSynths ^&^& pnpm install
     pause
     exit /b 1
 )
 
-call "node_modules\.bin\vite.cmd" --port %PORT% --strictPort
+call "%VITE_BIN%" --port %PORT% --strictPort
 if %ERRORLEVEL% NEQ 0 (
     echo.
     echo [ERROR] El servidor Vite se ha detenido o no se pudo iniciar.
     pause
+    exit /b 1
 )
+exit /b 0
