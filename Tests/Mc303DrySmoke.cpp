@@ -48,15 +48,23 @@ int main()
 
     // Canonical *Json RPC contract
     const std::string presets = plugin.handleCustomBridgeCall("getFactoryPresets", "");
-    check(presets.find("\"presets\":[{\"index\":0,") != std::string::npos, "RPC getFactoryPresets returns { presets: [...] }");
+    check(presets.find("\"presets\":[{\"index\":0,") != std::string::npos
+          && presets.find("\"name\":\"Init Acid Saw\"") != std::string::npos, "RPC getFactoryPresets returns canonical preset list");
     const std::string bank = plugin.handleCustomBridgeCall("getBankStatus", "");
     const std::string tel = plugin.handleCustomBridgeCall("getTelemetryJson", "");
     const std::string rpcState = plugin.handleCustomBridgeCall("getStateJson", "");
     const std::string unk = plugin.handleCustomBridgeCall("noSuchMethod", "");
-    check(bank.find("\"presetCount\":") != std::string::npos, "RPC getBankStatus reports presetCount");
-    check(tel.find("\"peakL\"") != std::string::npos, "RPC getTelemetryJson returns telemetry");
-    check(rpcState.substr(0, 1) == "{", "RPC getStateJson returns JSON state");
-    check(unk.find("unknown_method") != std::string::npos, "RPC unknown method reports unknown_method");
+    const std::string rpcSetState = plugin.handleCustomBridgeCall("setStateJson", R"({"stateJson":"{\"tvf.cutoff\":55}"})");
+    check(rpcSetState == "{\"ok\":true}" && plugin.getParamByKey("tvf.cutoff", cutoff)
+          && std::abs(cutoff - 55.0f) < 0.5f, "RPC setStateJson applies state JSON");
+    const std::string rpcGetParam = plugin.handleCustomBridgeCall("getParamByKey", R"({"key":"tvf.cutoff"})");
+    check(rpcGetParam.find("\"ok\":true") != std::string::npos && rpcGetParam.find("\"value\":55") != std::string::npos,
+          "RPC getParamByKey returns tvf.cutoff 55");
+    check(bank.find("\"presetCount\":8") != std::string::npos, "RPC getBankStatus reports presetCount 8");
+    check(tel.find("\"peakL\":") != std::string::npos && tel.find("\"peakR\":") != std::string::npos,
+          "RPC getTelemetryJson returns peak telemetry");
+    check(rpcState.find("\"schemaVersion\":2") != std::string::npos, "RPC getStateJson returns schemaVersion 2 state");
+    check(unk == "{\"ok\":false,\"error\":\"unknown_method\"}", "RPC unknown method returns canonical error");
 
     std::printf("ABDRMC303_DrySmoke: %d passed, %d failed\n", passed, failed);
     return failed == 0 ? 0 : 1;
