@@ -3,7 +3,9 @@
 #include <choc/text/choc_JSON.h>
 
 #include <algorithm>
+#include <array>
 #include <cmath>
+#include <cstdint>
 #include <locale>
 #include <sstream>
 #include <string>
@@ -83,9 +85,13 @@ std::string Abdrmc303PluginEngine::handleCustomBridgeCall(std::string_view metho
     // Engine-domain RPCs: values are physical (Hz, ms, dB-like sends), as used by the WebUI.
     if (method == "getEngineStateJson")
     {
-        std::lock_guard<std::mutex> lk(engineMutex_);
-        applyPendingProgramChangeLocked();
-        return engine_.serializeStateJson();
+        std::string out;
+        {
+            std::lock_guard<std::mutex> lk(engineMutex_);
+            applyPendingProgramChangeLocked();
+            out = engine_.serializeStateJson();
+        }
+        return out;
     }
     if (method == "setEngineStateJson")
     {
@@ -93,6 +99,16 @@ std::string Abdrmc303PluginEngine::handleCustomBridgeCall(std::string_view metho
         return deserializeEngineStateJson(args["stateJson"].getWithDefault<std::string>("")) ? "{\"ok\":true}" : "{\"ok\":false}";
     }
 
+    if (method == "handleRawMidi" && parsed && args.isObject() && args["bytes"].isArray())
+    {
+        const auto& arr = args["bytes"];
+        const std::uint32_t count = arr.size();
+        if (count == 0u || count > 512u) return "{\"ok\":false}";
+        std::array<std::uint8_t, 512> buf {};
+        for (std::uint32_t i = 0; i < count; ++i) buf[i] = static_cast<std::uint8_t>(arr[i].getWithDefault<int>(0) & 0xFF);
+        handleRawMidi(buf.data(), count);
+        return "{\"ok\":true}";
+    }
     if (method == "noteOn")
     {
         double rawNote = 60.0, rawVel = 0.85;
@@ -143,55 +159,10 @@ std::string Abdrmc303PluginEngine::handleCustomBridgeCall(std::string_view metho
         std::lock_guard<std::mutex> lk(engineMutex_);
         return std::string("{\"channel\":") + std::to_string(midiChannel_) + "}";
     }
-
     if (method == "setArpConfig")
     {
         if (!parsed || !args.isObject()) return "{\"ok\":false}";
-        std::lock_guard<std::mutex> lk(engineMutex_);
-        auto& arp = engine_.arpeggiator();
-        const bool wasEnabled = arp.isEnabled();
-        const bool enabled = jsonBool(args, "enabled", wasEnabled);
-        arp.setEnabled(enabled);
-        if (wasEnabled && !enabled) engine_.allNotesOff();
-        arp.setKeySync(jsonBool(args, "keySync", arp.getKeySync()));
-        const double latchRaw = args["latch"].getWithDefault<double>(0.0);
-        if (std::isfinite(latchRaw))
-            arp.setLatchMode(static_cast<abd::synth::GrooveLatchMode>(std::clamp(static_cast<int>(latchRaw), 0, 2)));
-        const double bpmVal = args["bpm"].getWithDefault<double>(0.0);
-        if (std::isfinite(bpmVal) && bpmVal >= 20.0 && bpmVal <= 300.0)
-            arp.setTempoBPM(static_cast<float>(bpmVal));
-        const double motifRaw = args["motif"].getWithDefault<double>(0.0);
-        if (std::isfinite(motifRaw))
-            arp.setMotif(static_cast<abd::synth::GrooveArpMotif>(std::clamp(static_cast<int>(motifRaw), 0, 11)));
-        const double octRaw = args["octaves"].getWithDefault<double>(1.0);
-        if (std::isfinite(octRaw))
-            arp.setOctaveRange(std::clamp(static_cast<int>(octRaw), 1, 6));
-        const double gatePct = args["gate"].getWithDefault<double>(50.0);
-        if (std::isfinite(gatePct))
-            arp.setGateTime(std::clamp(static_cast<float>(gatePct / 100.0), 0.05f, 1.0f));
-        const double swingPct = args["swing"].getWithDefault<double>(50.0);
-        if (std::isfinite(swingPct))
-            arp.setSwingPercent(std::clamp(static_cast<float>((std::clamp(swingPct, 0.0, 100.0) - 50.0) * 2.0), -100.0f, 100.0f));
-        const double spb = args["stepsPerBeat"].getWithDefault<double>(4.0);
-        if (std::isfinite(spb) && spb >= 0.25 && spb <= 16.0)
-            arp.setStepBeats(static_cast<float>(1.0 / spb));
-        if (args.hasObjectMember("steps") && args["steps"].isArray())
-        {
-            const auto& arr = args["steps"];
-            const std::uint32_t len = arr.size();
-            arp.setPatternMaskEnabled(len > 0u);
-            arp.setPatternLength(static_cast<int>(std::clamp<std::uint32_t>(len, 1u, 32u)));
-            for (std::uint32_t i = 0; i < std::min<std::uint32_t>(len, 32u); ++i)
-            {
-                const auto& st = arr[i];
-                bool on = true;
-                if (st.isObject()) on = jsonBool(st, "active", true);
-                else if (st.isBool()) on = st.getBool();
-                else if (st.isInt() || st.isFloat()) on = (st.getWithDefault<double>(1.0) != 0.0);
-                arp.setStepActive(static_cast<int>(i), on);
-            }
-        }
-        return "{\"ok\":true}";
+        return setArpConfigFromArgs(args) ? "{\"ok\":true}" : "{\"ok\":false}";
     }
 
     if (method == "setDiagnosticProbe")
@@ -221,66 +192,31 @@ std::string Abdrmc303PluginEngine::handleCustomBridgeCall(std::string_view metho
         if (!parsed || !args.isObject()) return "{\"ok\":false}";
         const std::string path = args["filePath"].getWithDefault<std::string>("");
         if (!isAllowedBankFilePath(path)) return "{\"ok\":false}";
-        std::lock_guard<std::mutex> lk(engineMutex_);
-        const bool ok = engine_.mountBankFromFile(path);
-        if (ok)
+        std::array<float, kParamCount> regValues {};
+        std::array<bool, kParamCount> hasValue {};
+        bool ok = false;
+        bool bank = false;
+        bool drum = false;
         {
-            syncStoreFromEngine();
-            updateCachedPresetNameLocked();
+            std::lock_guard<std::mutex> lk(engineMutex_);
+            ok = engine_.mountBankFromFile(path);
+            if (ok)
+            {
+                snapshotStoreFromEngineLocked(regValues, hasValue);
+                updateCachedPresetNameLocked();
+            }
+            bank = engine_.isBankMounted();
+            drum = engine_.isActiveStateDrumMode();
         }
-        bankMounted_.store(engine_.isBankMounted(), std::memory_order_relaxed);
-        drumMode_.store(engine_.isActiveStateDrumMode(), std::memory_order_relaxed);
+        if (ok) applyStoreSnapshot(regValues, hasValue);
+        bankMounted_.store(bank, std::memory_order_relaxed);
+        drumMode_.store(drum, std::memory_order_relaxed);
         return ok ? "{\"ok\":true}" : "{\"ok\":false}";
     }
 
-    if (method == "getBankStatus")
-    {
-        std::lock_guard<std::mutex> lk(engineMutex_);
-        return std::string("{\"bankMounted\":") + (engine_.isBankMounted() ? "true" : "false")
-            + ",\"presetCount\":" + std::to_string(engine_.getFactoryPresetCount()) + "}";
-    }
-
-    if (method == "getFactoryPresets")
-    {
-        std::lock_guard<std::mutex> lk(engineMutex_);
-        const int count = engine_.getFactoryPresetCount();
-        std::ostringstream os;
-        os.imbue(std::locale::classic());
-        os << "{\"bankMounted\":" << (engine_.isBankMounted() ? "true" : "false") << ",\"presets\":[";
-        for (int i = 0; i < count; ++i)
-        {
-            if (i > 0) os << ',';
-            const char* nm = engine_.getFactoryPresetName(i);
-            os << "{\"index\":" << i
-               << ",\"name\":\"" << abd::plugin::jsonEscape(nm ? nm : "") << "\""
-               << ",\"categoryId\":" << engine_.getFactoryPresetCategory(i)
-               << ",\"isDrum\":" << (engine_.isFactoryPresetDrumMode(i) ? "true" : "false") << "}";
-        }
-        os << "]}";
-        return os.str();
-    }
-
-    if (method == "getActiveDrumKitMeta")
-    {
-        std::lock_guard<std::mutex> lk(engineMutex_);
-        const auto* kit = engine_.getActiveDrumKit();
-        if (!kit) return "{\"kitName\":\"\",\"slots\":[]}";
-        std::ostringstream os;
-        os.imbue(std::locale::classic());
-        os << "{\"kitName\":\"" << abd::plugin::jsonEscape(kit->name) << "\",\"slots\":[";
-        bool first = true;
-        for (int n = 0; n < 128; ++n)
-        {
-            const auto& sl = kit->slots[static_cast<std::size_t>(n)];
-            if (sl.waveId.empty() && sl.name.empty()) continue;
-            if (!first) os << ',';
-            first = false;
-            os << "{\"note\":" << n << ",\"name\":\"" << abd::plugin::jsonEscape(sl.name) << "\"}";
-        }
-        os << "]}";
-        return os.str();
-    }
-
+    if (method == "getBankStatus") return getBankStatusJson();
+    if (method == "getFactoryPresets") return getFactoryPresetsJson();
+    if (method == "getActiveDrumKitMeta") return getActiveDrumKitMetaJson();
     if (method == "getTelemetryJson") return getTelemetryJson();
     return "{\"ok\":false,\"error\":\"unknown_method\"}";
 }

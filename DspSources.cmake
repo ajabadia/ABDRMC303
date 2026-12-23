@@ -6,5 +6,7 @@ set(ABDRMC303_ADAPTER_SOURCES
     "${CMAKE_CURRENT_LIST_DIR}/Source/Plugin/Mc303PluginAudio.cpp"
     "${CMAKE_CURRENT_LIST_DIR}/Source/Plugin/Mc303PluginBootstrap.cpp"
     "${CMAKE_CURRENT_LIST_DIR}/Source/Plugin/Mc303PluginState.cpp"
+    "${CMAKE_CURRENT_LIST_DIR}/Source/Plugin/Mc303PluginStateJson.cpp"
     "${CMAKE_CURRENT_LIST_DIR}/Source/Plugin/Mc303PluginRpc.cpp"
+    "${CMAKE_CURRENT_LIST_DIR}/Source/Plugin/Mc303PluginRpcViews.cpp"
 )

@@ -43,6 +43,13 @@ struct UiCommand
 };
 static_assert(std::is_trivially_copyable_v<UiCommand>);
 
+struct RawMidiChunk
+{
+    std::array<std::uint8_t, 1024> bytes {};
+    std::uint16_t size { 0 };
+};
+static_assert(std::is_trivially_copyable_v<RawMidiChunk>);
+
 class Abdrmc303PluginEngine final : public abd::plugin::PluginEngineBase
 {
 public:
@@ -108,6 +115,13 @@ private:
     void applyPendingProgramChangeLocked() noexcept;
     void updateCachedPresetNameLocked();
     [[nodiscard]] bool isAllowedBankFilePath(std::string_view rawPath) const;
+    void processRawMidiLocked(const std::uint8_t* data, std::size_t size) noexcept;
+    void snapshotStoreFromEngineLocked(std::array<float, kParamCount>& regValues, std::array<bool, kParamCount>& hasValue) const noexcept;
+    void applyStoreSnapshot(const std::array<float, kParamCount>& regValues, const std::array<bool, kParamCount>& hasValue) noexcept;
+    [[nodiscard]] std::string getBankStatusJson() const;
+    [[nodiscard]] std::string getFactoryPresetsJson() const;
+    [[nodiscard]] std::string getActiveDrumKitMetaJson() const;
+    bool setArpConfigFromArgs(const choc::value::ValueView& args);
 
     double sampleRate_ { 48000.0 };
     std::atomic<double> sampleRateAtomic_ { 48000.0 };
@@ -120,13 +134,14 @@ private:
     abd::plugin::ParamGroupRegistry groups_ {};
     abd::synth::DiagnosticSignalProbe probe_ {};
     abd::plugin::SpscQueue<UiCommand, 256> uiCmdQueue_;
+    abd::plugin::SpscQueue<RawMidiChunk, 32> rawMidiQueue_ {};
     std::atomic<float> peakL_ { 0.0f };
     std::atomic<float> peakR_ { 0.0f };
     std::atomic<int> activeVoices_ { 0 };
     std::atomic<std::uint32_t> voiceMask_ { 0u };
     std::atomic<bool> drumMode_ { false };
     std::atomic<bool> bankMounted_ { false };
-    std::array<float, kScopeSize> scopeRing_ {};
+    std::array<std::atomic<float>, kScopeSize> scopeRing_ {};
     std::atomic<std::uint32_t> scopeWritePos_ { 0u };
     mutable std::mutex presetNameMutex_;
     std::string cachedPresetName_ { "Init Acid Saw" };

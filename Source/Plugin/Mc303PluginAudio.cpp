@@ -42,22 +42,8 @@ void Abdrmc303PluginEngine::setSustainPedal(bool down) noexcept
     else uiCmdQueue_.push({ 5, 0.0f, down });
 }
 
-void Abdrmc303PluginEngine::handleRawMidi(const std::uint8_t* data, std::size_t size) noexcept
+void Abdrmc303PluginEngine::processRawMidiLocked(const std::uint8_t* data, std::size_t size) noexcept
 {
-    if (!data || size == 0) return;
-    std::unique_lock<std::mutex> lk(engineMutex_, std::try_to_lock);
-    if (!lk.owns_lock())
-    {
-        if (size >= 3u)
-        {
-            const std::uint8_t st = data[0] & 0xF0u;
-            if (st == 0x90u && data[2] > 0u) uiCmdQueue_.push({ 0, static_cast<float>(data[2]) / 127.0f, true, static_cast<int>(data[1] & 0x7Fu) });
-            else if (st == 0x80u || (st == 0x90u && data[2] == 0u)) uiCmdQueue_.push({ 1, 0.0f, false, static_cast<int>(data[1] & 0x7Fu) });
-            else if (st == 0xB0u && (data[1] == 120u || data[1] == 123u)) uiCmdQueue_.push({ 2, 0.0f, false });
-            else if (st == 0xB0u && data[1] == 64u) uiCmdQueue_.push({ 5, 0.0f, (data[2] & 0x7Fu) >= 64u });
-        }
-        return;
-    }
     if (data[0] == 0xF0u && size >= 11u) { (void)engine_.processSysEx(data, size); return; }
     const std::uint8_t status = data[0] & 0xF0u;
     const int ch1To16 = static_cast<int>(data[0] & 0x0Fu) + 1;
@@ -68,6 +54,21 @@ void Abdrmc303PluginEngine::handleRawMidi(const std::uint8_t* data, std::size_t 
     std::memcpy(ev.data, data, size);
     ev.size = static_cast<std::uint8_t>(size);
     engine_.processMidiEvent(ev);
+}
+
+void Abdrmc303PluginEngine::handleRawMidi(const std::uint8_t* data, std::size_t size) noexcept
+{
+    if (!data || size == 0) return;
+    std::unique_lock<std::mutex> lk(engineMutex_, std::try_to_lock);
+    if (!lk.owns_lock())
+    {
+        RawMidiChunk chunk {};
+        chunk.size = static_cast<std::uint16_t>(std::min<std::size_t>(size, chunk.bytes.size()));
+        std::memcpy(chunk.bytes.data(), data, chunk.size);
+        (void)rawMidiQueue_.push(chunk);
+        return;
+    }
+    processRawMidiLocked(data, size);
 }
 
 std::uint32_t Abdrmc303PluginEngine::getTailSamples() const noexcept
@@ -103,6 +104,10 @@ bool Abdrmc303PluginEngine::renderBlock(float* outL, float* outR, int numSamples
             }
         }
     }
+
+    RawMidiChunk rawMid {};
+    while (rawMidiQueue_.pop(rawMid))
+        processRawMidiLocked(rawMid.bytes.data(), rawMid.size);
 
     UiCommand cmd {};
     while (uiCmdQueue_.pop(cmd))
@@ -150,7 +155,7 @@ bool Abdrmc303PluginEngine::renderBlock(float* outL, float* outR, int numSamples
         right[i] = r;
         pkL = std::max(pkL, std::fabs(l));
         pkR = std::max(pkR, std::fabs(r));
-        scopeRing_[wp % kScopeSize] = 0.5f * (l + r);
+        scopeRing_[wp % kScopeSize].store(0.5f * (l + r), std::memory_order_relaxed);
         ++wp;
     }
     scopeWritePos_.store(wp, std::memory_order_release);
@@ -193,7 +198,7 @@ std::string Abdrmc303PluginEngine::getTelemetryJson() const
     const std::uint32_t wp = scopeWritePos_.load(std::memory_order_acquire);
     for (std::size_t i = 0; i < kScopeSize; ++i)
     {
-        const float s = scopeRing_[(wp + i) % kScopeSize];
+        const float s = scopeRing_[(wp + i) % kScopeSize].load(std::memory_order_relaxed);
         scope[i] = std::isfinite(s) ? s : 0.0f;
     }
 

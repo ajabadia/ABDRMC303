@@ -92,15 +92,22 @@ bool Abdrmc303PluginEngine::bootstrapWorkspaceAndMountBank()
 
     const auto romPath = abd::plugin::findFactoryBankInWorkspace("ABDRMC303", "roland_mc303.abdbank");
     bool mounted = false;
+    bool bank = false;
+    bool drum = false;
+    std::array<float, kParamCount> regValues {};
+    std::array<bool, kParamCount> hasValue {};
     {
         std::lock_guard<std::mutex> lk(engineMutex_);
         if (!romPath.empty())
             mounted = engine_.mountBankFromFile(romPath.string());
-        syncStoreFromEngine();
+        snapshotStoreFromEngineLocked(regValues, hasValue);
         updateCachedPresetNameLocked();
-        bankMounted_.store(engine_.isBankMounted(), std::memory_order_relaxed);
-        drumMode_.store(engine_.isActiveStateDrumMode(), std::memory_order_relaxed);
+        bank = engine_.isBankMounted();
+        drum = engine_.isActiveStateDrumMode();
     }
+    applyStoreSnapshot(regValues, hasValue);
+    bankMounted_.store(bank, std::memory_order_relaxed);
+    drumMode_.store(drum, std::memory_order_relaxed);
     return mounted;
 #else
     return false;

@@ -47,8 +47,12 @@ void Abdrmc303PluginEngine::reset() noexcept
     std::lock_guard<std::mutex> lk(engineMutex_);
     engine_.reset();
     probe_.reset();
+    uiCmdQueue_.clear();
+    rawMidiQueue_.clear();
     peakL_.store(0.0f, std::memory_order_relaxed);
     peakR_.store(0.0f, std::memory_order_relaxed);
+    for (auto& s : scopeRing_) s.store(0.0f, std::memory_order_relaxed);
+    scopeWritePos_.store(0u, std::memory_order_release);
 }
 
 const char* Abdrmc303PluginEngine::getEngineTypeId() const noexcept { return engine_.getEngineTypeId(); }
@@ -93,14 +97,25 @@ int Abdrmc303PluginEngine::getFactoryPresetCategory(int i) const noexcept
 }
 bool Abdrmc303PluginEngine::loadFactoryPreset(int index) noexcept
 {
-    std::lock_guard<std::mutex> lk(engineMutex_);
-    (void)engine_.consumePendingProgramChange();
-    const bool ok = engine_.loadFactoryPreset(index);
+    std::array<float, kParamCount> regValues {};
+    std::array<bool, kParamCount> hasValue {};
+    bool ok = false;
+    bool drum = false;
+    {
+        std::lock_guard<std::mutex> lk(engineMutex_);
+        (void)engine_.consumePendingProgramChange();
+        ok = engine_.loadFactoryPreset(index);
+        if (ok)
+        {
+            snapshotStoreFromEngineLocked(regValues, hasValue);
+            updateCachedPresetNameLocked();
+            drum = engine_.isActiveStateDrumMode();
+        }
+    }
     if (ok)
     {
-        syncStoreFromEngine();
-        updateCachedPresetNameLocked();
-        drumMode_.store(engine_.isActiveStateDrumMode(), std::memory_order_relaxed);
+        applyStoreSnapshot(regValues, hasValue);
+        drumMode_.store(drum, std::memory_order_relaxed);
     }
     return ok;
 }

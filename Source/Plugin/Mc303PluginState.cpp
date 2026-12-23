@@ -3,9 +3,6 @@
 
 #include <algorithm>
 #include <cmath>
-#include <iomanip>
-#include <locale>
-#include <sstream>
 #include <string>
 #include <string_view>
 
@@ -13,8 +10,6 @@ namespace abd::mc303::plugin
 {
 namespace
 {
-constexpr std::size_t kMaxStateJsonBytes = 524288u;
-
 int findParamDescriptor(
     const std::array<abd::plugin::ParamDescriptor, Abdrmc303PluginEngine::kParamCount>& ds,
     std::string_view key) noexcept
@@ -29,13 +24,6 @@ float clampDescriptorValue(const abd::plugin::ParamDescriptor& d, float value) n
     if ((d.flags & (abd::plugin::kParamStepped | abd::plugin::kParamBoolean)) != 0u)
         v = std::clamp(std::round(v), d.minValue, d.maxValue);
     return v;
-}
-
-bool jsonNumericValue(const choc::value::ValueView& v, float& out) noexcept
-{
-    if (v.isFloat() || v.isInt()) { out = static_cast<float>(v.getWithDefault<double>(0.0)); return std::isfinite(out); }
-    if (v.isBool()) { out = v.getWithDefault<bool>(false) ? 1.0f : 0.0f; return true; }
-    return false;
 }
 
 void maybeReloadBankWaveLocked(abd::synth::mc303::Mc303SoundEngine& engine, std::string_view key, float engVal) noexcept
@@ -81,24 +69,22 @@ bool Abdrmc303PluginEngine::setParamByKey(std::string_view key, float value) noe
 bool Abdrmc303PluginEngine::setEngineParamByKey(std::string_view key, float value) noexcept
 {
     if (!std::isfinite(value)) return false;
-    std::lock_guard<std::mutex> lk(engineMutex_);
-    const bool ok = engine_.setParamByKey(key, value);
-    if (ok) { maybeReloadBankWaveLocked(engine_, key, value); syncStoreFromEngine(); }
-    drumMode_.store(engine_.isActiveStateDrumMode(), std::memory_order_relaxed);
-    return ok;
-}
-
-bool Abdrmc303PluginEngine::deserializeEngineStateJson(std::string_view jsonText) noexcept
-{
-    if (jsonText.empty() || jsonText.size() > kMaxStateJsonBytes) return false;
-    std::lock_guard<std::mutex> lk(engineMutex_);
-    const bool ok = engine_.deserializeStateJson(jsonText);
-    if (ok)
+    std::array<float, kParamCount> regValues {};
+    std::array<bool, kParamCount> hasValue {};
+    bool ok = false;
+    bool drum = false;
     {
-        syncStoreFromEngine();
-        updateCachedPresetNameLocked();
+        std::lock_guard<std::mutex> lk(engineMutex_);
+        ok = engine_.setParamByKey(key, value);
+        if (ok)
+        {
+            maybeReloadBankWaveLocked(engine_, key, value);
+            snapshotStoreFromEngineLocked(regValues, hasValue);
+        }
+        drum = engine_.isActiveStateDrumMode();
     }
-    drumMode_.store(engine_.isActiveStateDrumMode(), std::memory_order_relaxed);
+    if (ok) applyStoreSnapshot(regValues, hasValue);
+    drumMode_.store(drum, std::memory_order_relaxed);
     return ok;
 }
 
@@ -138,127 +124,6 @@ void Abdrmc303PluginEngine::setParamByIndex(std::uint32_t index, float plainValu
     if (lk.owns_lock()) { (void)engine_.setParamByKey(d.key, registryToEngine(d.key, clamped)); return; }
     dirtyParams_[index].store(true, std::memory_order_release);
     hasDirtyParams_.store(true, std::memory_order_release);
-}
-
-std::string Abdrmc303PluginEngine::serializeStateJson() const
-{
-    std::lock_guard<std::mutex> lk(engineMutex_);
-    const_cast<Abdrmc303PluginEngine*>(this)->applyPendingProgramChangeLocked();
-    const std::string engineJson = engine_.serializeStateJson();
-    choc::value::Value parsed;
-    bool parsedOk = false;
-    try
-    {
-        parsed = choc::json::parse(engineJson);
-        parsedOk = parsed.isObject();
-    }
-    catch (...) { parsedOk = false; }
-
-    int preset = 0;
-    if (parsedOk) preset = static_cast<int>(parsed["preset"].getWithDefault<double>(0.0));
-
-    std::ostringstream os;
-    os.imbue(std::locale::classic());
-    os << std::setprecision(6);
-    os << "{\"schemaVersion\":2,\"preset\":" << preset << ",\"midiChannel\":" << midiChannel_;
-    for (std::size_t i = 0; i < kParamCount; ++i)
-    {
-        const auto& d = descriptors_[i];
-        float engineValue = 0.0f;
-        float regValue = paramStore_.getSlot(i);
-        if (engine_.getParamByKey(d.key, engineValue))
-            regValue = clampDescriptorValue(d, engineToRegistry(d.key, engineValue));
-        if (std::isfinite(regValue))
-            os << ",\"" << d.key << "\":" << static_cast<double>(regValue);
-    }
-    if (parsedOk)
-    {
-        for (std::uint32_t j = 0; j < parsed.size(); ++j)
-        {
-            const auto m = parsed.getObjectMemberAt(j);
-            const std::string_view name(m.name);
-            if (name == "preset") continue;
-            if (findParamDescriptor(descriptors_, name) >= 0) continue;
-            float v = 0.0f;
-            if (!jsonNumericValue(m.value, v)) continue;
-            os << ",\"" << abd::plugin::jsonEscape(name) << "\":" << static_cast<double>(v);
-        }
-    }
-    os << "}";
-    return os.str();
-}
-
-bool Abdrmc303PluginEngine::deserializeStateJson(std::string_view jsonText)
-{
-    if (jsonText.empty() || jsonText.size() > kMaxStateJsonBytes || jsonText.front() != '{') return false;
-    std::lock_guard<std::mutex> lk(engineMutex_);
-    applyPendingProgramChangeLocked();
-
-    choc::value::Value root;
-    bool parsed = false;
-    try { root = choc::json::parse(jsonText); parsed = root.isObject(); }
-    catch (...) { parsed = false; }
-    if (!parsed) return false;
-
-    const bool isEngineDomain = root["schema"].isString()
-        || (root["stateDomain"].isString() && root["stateDomain"].getWithDefault<std::string>("") == "engine");
-    if (isEngineDomain)
-    {
-        const bool ok = engine_.deserializeStateJson(jsonText);
-        if (ok) { syncStoreFromEngine(); updateCachedPresetNameLocked(); drumMode_.store(engine_.isActiveStateDrumMode(), std::memory_order_relaxed); }
-        return ok;
-    }
-
-    int presetIndex = -1;
-    const auto pv = root["preset"];
-    if (pv.isInt() || pv.isFloat()) presetIndex = static_cast<int>(pv.getWithDefault<double>(-1.0));
-    if (presetIndex < 0)
-    {
-        const auto piv = root["presetIndex"];
-        if (piv.isInt() || piv.isFloat()) presetIndex = static_cast<int>(piv.getWithDefault<double>(-1.0));
-    }
-    bool applied = false;
-    if (presetIndex >= 0 && presetIndex < engine_.getFactoryPresetCount())
-        applied = engine_.loadFactoryPreset(presetIndex) || applied;
-
-    auto applyMembers = [&](auto& self, const auto& obj) -> void
-    {
-        for (std::uint32_t i = 0; i < obj.size(); ++i)
-        {
-            const auto m = obj.getObjectMemberAt(i);
-            const std::string_view name(m.name);
-            if (name == "preset" || name == "presetIndex" || name == "presetName" || name == "schema" || name == "schemaVersion" || name == "stateDomain")
-                continue;
-            if (name == "midiChannel")
-            {
-                float ch = 0.0f;
-                if (jsonNumericValue(m.value, ch)) midiChannel_ = std::clamp(static_cast<int>(std::lround(ch)), 0, 16);
-                continue;
-            }
-            if (name == "params" && m.value.isObject())
-            {
-                self(self, m.value);
-                continue;
-            }
-            float raw = 0.0f;
-            if (!jsonNumericValue(m.value, raw)) continue;
-            const int di = findParamDescriptor(descriptors_, name);
-            if (di >= 0)
-            {
-                const auto& d = descriptors_[static_cast<std::size_t>(di)];
-                const float regVal = clampDescriptorValue(d, raw);
-                paramStore_.setSlot(static_cast<std::size_t>(di), regVal);
-                applied = engine_.setParamByKey(d.key, registryToEngine(d.key, regVal)) || applied;
-            }
-            else
-                applied = engine_.setParamByKey(name, raw) || applied;
-        }
-    };
-    applyMembers(applyMembers, root);
-    syncStoreFromEngine();
-    updateCachedPresetNameLocked();
-    drumMode_.store(engine_.isActiveStateDrumMode(), std::memory_order_relaxed);
-    return applied;
 }
 
 void Abdrmc303PluginEngine::applyPendingProgramChangeLocked() noexcept
