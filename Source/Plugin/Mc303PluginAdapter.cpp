@@ -27,7 +27,8 @@ Abdrmc303PluginEngine::Abdrmc303PluginEngine()
         });
         groups_.assignParam(s.index, groupIdForName(s.group));
     }
-    engine_.prepare(48000.0, 512);
+    controlEngine_.prepare(48000.0, 512);
+    audioEngine_.prepare(48000.0, 512);
     probe_.prepare(48000.0);
     syncStoreFromEngine();
     updateCachedPresetNameLocked();
@@ -35,66 +36,72 @@ Abdrmc303PluginEngine::Abdrmc303PluginEngine()
 
 void Abdrmc303PluginEngine::prepare(double sampleRate, int maxBlockSize) noexcept
 {
-    std::lock_guard<std::mutex> lk(engineMutex_);
+    std::lock_guard<std::mutex> lk(controlMutex_);
     sampleRate_ = (sampleRate > 1000.0) ? sampleRate : 48000.0;
     sampleRateAtomic_.store(sampleRate_, std::memory_order_release);
-    engine_.prepare(sampleRate_, maxBlockSize);
+    controlEngine_.prepare(sampleRate_, maxBlockSize);
+    audioEngine_.prepare(sampleRate_, maxBlockSize);
     probe_.setSampleRate(sampleRate_);
 }
 
 void Abdrmc303PluginEngine::reset() noexcept
 {
-    std::lock_guard<std::mutex> lk(engineMutex_);
-    engine_.reset();
+    std::lock_guard<std::mutex> lk(controlMutex_);
+    controlEngine_.reset();
+    audioEngine_.reset();
     probe_.reset();
     uiCmdQueue_.clear();
-    rawMidiQueue_.clear();
+    audioMidiQueue_.clear();
+    controlMidiMirrorQueue_.clear();
+    audioControlQueue_.clear();
+    arpMailbox_.reset();
+    hasDirtyParams_.store(false, std::memory_order_release);
+    hasControlDirtyParams_.store(false, std::memory_order_release);
+    for (std::size_t i = 0; i < kParamCount; ++i)
+    {
+        dirtyParams_[i].store(false, std::memory_order_relaxed);
+        controlDirtyParams_[i].store(false, std::memory_order_relaxed);
+    }
+    audioTransport_ = {};
+    transportBpmAtomic_.store(0.0, std::memory_order_relaxed);
+    transportMasterTuneAtomic_.store(0.0f, std::memory_order_relaxed);
+    hasTransportUpdateAtomic_.store(false, std::memory_order_relaxed);
+    hasControlInputsAtomic_.store(false, std::memory_order_relaxed);
+    clearControlInputsAtomic_.store(false, std::memory_order_relaxed);
     peakL_.store(0.0f, std::memory_order_relaxed);
     peakR_.store(0.0f, std::memory_order_relaxed);
     for (auto& s : scopeRing_) s.store(0.0f, std::memory_order_relaxed);
     scopeWritePos_.store(0u, std::memory_order_release);
 }
 
-const char* Abdrmc303PluginEngine::getEngineTypeId() const noexcept { return engine_.getEngineTypeId(); }
-const char* Abdrmc303PluginEngine::getEngineDisplayName() const noexcept { return engine_.getEngineDisplayName(); }
-abd::engines::EngineDescriptor Abdrmc303PluginEngine::getDescriptor() const noexcept { return engine_.getDescriptor(); }
+const char* Abdrmc303PluginEngine::getEngineTypeId() const noexcept { return controlEngine_.getEngineTypeId(); }
+const char* Abdrmc303PluginEngine::getEngineDisplayName() const noexcept { return controlEngine_.getEngineDisplayName(); }
+abd::engines::EngineDescriptor Abdrmc303PluginEngine::getDescriptor() const noexcept { return controlEngine_.getDescriptor(); }
 
 const abd::engines::EngineControlInputDescriptor*
 Abdrmc303PluginEngine::getControlInputDescriptors(std::size_t& outCount) const noexcept
 {
-    return engine_.getControlInputDescriptors(outCount);
-}
-void Abdrmc303PluginEngine::setControlInputs(const float* v, std::size_t n) noexcept
-{
-    std::unique_lock<std::mutex> lk(engineMutex_, std::try_to_lock);
-    if (lk.owns_lock()) engine_.setControlInputs(v, n);
-}
-void Abdrmc303PluginEngine::clearControlInputs() noexcept
-{
-    std::unique_lock<std::mutex> lk(engineMutex_, std::try_to_lock);
-    if (lk.owns_lock()) engine_.clearControlInputs();
-}
-void Abdrmc303PluginEngine::setTransportContext(const abd::engines::EngineTransportContext& ctx) noexcept
-{
-    std::unique_lock<std::mutex> lk(engineMutex_, std::try_to_lock);
-    if (lk.owns_lock()) engine_.setTransportContext(ctx);
+    return controlEngine_.getControlInputDescriptors(outCount);
 }
 
 int Abdrmc303PluginEngine::getFactoryPresetCount() const noexcept
 {
-    std::lock_guard<std::mutex> lk(engineMutex_);
-    return engine_.getFactoryPresetCount();
+    std::lock_guard<std::mutex> lk(controlMutex_);
+    return controlEngine_.getFactoryPresetCount();
 }
+
 const char* Abdrmc303PluginEngine::getFactoryPresetName(int i) const noexcept
 {
-    std::lock_guard<std::mutex> lk(engineMutex_);
-    return engine_.getFactoryPresetName(i);
+    std::lock_guard<std::mutex> lk(controlMutex_);
+    return controlEngine_.getFactoryPresetName(i);
 }
+
 int Abdrmc303PluginEngine::getFactoryPresetCategory(int i) const noexcept
 {
-    std::lock_guard<std::mutex> lk(engineMutex_);
-    return engine_.getFactoryPresetCategory(i);
+    std::lock_guard<std::mutex> lk(controlMutex_);
+    return controlEngine_.getFactoryPresetCategory(i);
 }
+
 bool Abdrmc303PluginEngine::loadFactoryPreset(int index) noexcept
 {
     std::array<float, kParamCount> regValues {};
@@ -102,27 +109,26 @@ bool Abdrmc303PluginEngine::loadFactoryPreset(int index) noexcept
     bool ok = false;
     bool drum = false;
     {
-        std::lock_guard<std::mutex> lk(engineMutex_);
-        (void)engine_.consumePendingProgramChange();
-        ok = engine_.loadFactoryPreset(index);
+        std::lock_guard<std::mutex> lk(controlMutex_);
+        drainControlSyncLocked();
+        (void)controlEngine_.consumePendingProgramChange();
+        ok = controlEngine_.loadFactoryPreset(index);
         if (ok)
         {
             snapshotStoreFromEngineLocked(regValues, hasValue);
             updateCachedPresetNameLocked();
-            drum = engine_.isActiveStateDrumMode();
+            drum = controlEngine_.isActiveStateDrumMode();
+            applyStoreSnapshot(regValues, hasValue);
+            pushAudioPreset(index);
         }
     }
-    if (ok)
-    {
-        applyStoreSnapshot(regValues, hasValue);
-        drumMode_.store(drum, std::memory_order_relaxed);
-    }
+    if (ok) drumMode_.store(drum, std::memory_order_relaxed);
     return ok;
 }
+
 const char* Abdrmc303PluginEngine::getCurrentPresetName() const noexcept
 {
-    std::lock_guard<std::mutex> lk(engineMutex_);
-    return engine_.getCurrentPresetName();
+    return currentPresetName_.data();
 }
 
 std::size_t Abdrmc303PluginEngine::getParamCount() const noexcept { return descriptors_.size(); }

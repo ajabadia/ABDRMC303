@@ -3,6 +3,7 @@
 
 #include <algorithm>
 #include <cmath>
+#include <iomanip>
 #include <locale>
 #include <sstream>
 #include <string>
@@ -12,14 +13,50 @@
 namespace abd::mc303::plugin
 {
 
+std::string Abdrmc303PluginEngine::getTelemetryJson() const
+{
+    std::string presetName;
+    {
+        std::lock_guard<std::mutex> lk(controlMutex_);
+        drainControlSyncLocked();
+        presetName = currentPresetName_.data();
+    }
+    std::array<float, kScopeSize> scope {};
+    const std::uint32_t wp = scopeWritePos_.load(std::memory_order_acquire);
+    for (std::size_t i = 0; i < kScopeSize; ++i)
+    {
+        const float s = scopeRing_[(wp + i) % kScopeSize].load(std::memory_order_relaxed);
+        scope[i] = std::isfinite(s) ? s : 0.0f;
+    }
+
+    std::ostringstream os;
+    os.imbue(std::locale::classic());
+    os << std::setprecision(6);
+    os << "{\"activeVoices\":" << activeVoices_.load(std::memory_order_relaxed)
+       << ",\"voiceMask\":" << voiceMask_.load(std::memory_order_relaxed)
+       << ",\"presetName\":\"" << abd::plugin::jsonEscape(presetName) << "\""
+       << ",\"drumMode\":" << (drumMode_.load(std::memory_order_relaxed) ? "true" : "false")
+       << ",\"bankMounted\":" << (bankMounted_.load(std::memory_order_relaxed) ? "true" : "false")
+       << ",\"peakL\":" << peakL_.load(std::memory_order_relaxed)
+       << ",\"peakR\":" << peakR_.load(std::memory_order_relaxed)
+       << ",\"scope\":[";
+    for (std::size_t i = 0; i < kScopeSize; ++i)
+    {
+        if (i > 0) os << ',';
+        os << scope[i];
+    }
+    os << "]}";
+    return os.str();
+}
+
 std::string Abdrmc303PluginEngine::getBankStatusJson() const
 {
     bool mounted = false;
     int count = 0;
     {
-        std::lock_guard<std::mutex> lk(engineMutex_);
-        mounted = engine_.isBankMounted();
-        count = engine_.getFactoryPresetCount();
+        std::lock_guard<std::mutex> lk(controlMutex_);
+        mounted = controlEngine_.isBankMounted();
+        count = controlEngine_.getFactoryPresetCount();
     }
     return std::string("{\"bankMounted\":") + (mounted ? "true" : "false")
         + ",\"waveCount\":0,\"presetCount\":" + std::to_string(count) + "}";
@@ -34,22 +71,17 @@ std::string Abdrmc303PluginEngine::getFactoryPresetsJson() const
         int category;
         bool drum;
     };
-    int count = 0;
-    {
-        std::lock_guard<std::mutex> lk(engineMutex_);
-        count = engine_.getFactoryPresetCount();
-    }
     std::vector<PresetInfo> items;
-    if (count > 0) items.reserve(static_cast<std::size_t>(count));
     bool mounted = false;
     {
-        std::lock_guard<std::mutex> lk(engineMutex_);
-        mounted = engine_.isBankMounted();
-        count = engine_.getFactoryPresetCount();
+        std::lock_guard<std::mutex> lk(controlMutex_);
+        mounted = controlEngine_.isBankMounted();
+        const int count = controlEngine_.getFactoryPresetCount();
+        if (count > 0) items.reserve(static_cast<std::size_t>(count));
         for (int i = 0; i < count; ++i)
         {
-            const char* nm = engine_.getFactoryPresetName(i);
-            items.push_back({ i, nm ? nm : "", engine_.getFactoryPresetCategory(i), engine_.isFactoryPresetDrumMode(i) });
+            const char* nm = controlEngine_.getFactoryPresetName(i);
+            items.push_back({ i, nm ? nm : "", controlEngine_.getFactoryPresetCategory(i), controlEngine_.isFactoryPresetDrumMode(i) });
         }
     }
     std::ostringstream os;
@@ -80,8 +112,9 @@ std::string Abdrmc303PluginEngine::getActiveDrumKitMetaJson() const
     std::string kitName;
     bool hasKit = false;
     {
-        std::lock_guard<std::mutex> lk(engineMutex_);
-        const auto* kit = engine_.getActiveDrumKit();
+        std::lock_guard<std::mutex> lk(controlMutex_);
+        drainControlSyncLocked();
+        const auto* kit = controlEngine_.getActiveDrumKit();
         if (kit)
         {
             hasKit = true;
@@ -147,12 +180,12 @@ bool Abdrmc303PluginEngine::setArpConfigFromArgs(const choc::value::ValueView& a
         }
     }
 
-    std::lock_guard<std::mutex> lk(engineMutex_);
-    auto& arp = engine_.arpeggiator();
+    std::lock_guard<std::mutex> lk(controlMutex_);
+    auto& arp = controlEngine_.arpeggiator();
     const bool wasEnabled = arp.isEnabled();
     const bool enabled = hasEnabled ? enabledArg : wasEnabled;
     arp.setEnabled(enabled);
-    if (wasEnabled && !enabled) engine_.allNotesOff();
+    if (wasEnabled && !enabled) controlEngine_.allNotesOff();
     if (hasKeySync) arp.setKeySync(keySyncArg);
     if (latchOk)
         arp.setLatchMode(static_cast<abd::synth::GrooveLatchMode>(std::clamp(static_cast<int>(latchRaw), 0, 2)));
@@ -170,6 +203,23 @@ bool Abdrmc303PluginEngine::setArpConfigFromArgs(const choc::value::ValueView& a
         arp.setPatternLength(static_cast<int>(std::clamp<std::size_t>(stepLen, 1u, 32u)));
         for (std::size_t i = 0; i < stepLen; ++i) arp.setStepActive(static_cast<int>(i), stepActive[i]);
     }
+
+    auto& slot = arpMailbox_.stagingSlot();
+    slot.enabled = enabled;
+    slot.turnOffNotes = (wasEnabled && !enabled);
+    slot.hasKeySync = hasKeySync;
+    slot.keySync = keySyncArg;
+    slot.latchMode = static_cast<int>(arp.getLatchMode());
+    slot.bpm = arp.getTempoBPM();
+    slot.motif = static_cast<int>(arp.getMotif());
+    slot.octaves = arp.getOctaveRange();
+    slot.gate = arp.getGateTime();
+    slot.swingPercent = arp.getSwingPercent();
+    slot.stepBeats = arp.getStepBeats();
+    slot.patternMaskEnabled = hasSteps && (stepLen > 0u);
+    slot.patternLength = static_cast<int>(std::clamp<std::size_t>(stepLen, 1u, 32u));
+    slot.stepActive = stepActive;
+    arpMailbox_.publishFromControl();
     return true;
 }
 

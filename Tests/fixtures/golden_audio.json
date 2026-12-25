@@ -1,0 +1,15 @@
+{
+  "schemaVersion": 1,
+  "engineId": "mc303_synth",
+  "rmsL": 0.03029950,
+  "rmsR": 0.03175991,
+  "peakL": 0.23790136,
+  "peakR": 0.23790136,
+  "dcL": 0.00004070,
+  "dcR": 0.00003387,
+  "lowBandRms": 0.02449410,
+  "midBandRms": 0.01540864,
+  "highBandRms": 0.00491826,
+  "zeroCrossRate": 0.04033333,
+  "nanInfCount": 0
+}

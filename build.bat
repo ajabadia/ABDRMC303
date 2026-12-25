@@ -15,9 +15,9 @@ if %ERRORLEVEL% neq 0 (
 )
 
 REM [1/6] Verify Parameter Registry codegen sync & line limits
-if exist "Source\State\parameters_schema.json" (
+if exist "..\ABDShared\Contracts\roland_mc303_parameter_spec.json" (
     echo [1/6] Checking Parameter Registry codegen sync...
-    node "..\ABDShared\Scripts\registry\cli.mjs" --input Source\State\parameters_schema.json --cpp Source\Generated\ParameterRegistry.gen.h --js WebUI\src\contracts\registry.gen.js --namespace ABDRMC303::Registry --check
+    node "..\ABDShared\Scripts\registry\cli.mjs" --input ..\ABDShared\Contracts\roland_mc303_parameter_spec.json --cpp Source\Generated\ParameterRegistry.gen.h --js WebUI\src\contracts\registry.gen.js --namespace ABDRMC303::Registry --check
     if !ERRORLEVEL! neq 0 goto error_exit
 )
 if exist "..\ABDShared\Scripts\hygiene\audit_line_limits.py" (

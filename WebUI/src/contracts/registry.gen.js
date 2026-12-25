@@ -1,7 +1,54 @@
 // AUTO-GENERATED FILE — DO NOT EDIT MANUALLY.
 export const PARAMETERS_SPEC = {
-  "synth": "ABDRMC303",
-  "version": "0.1.0",
+  "synth": "roland_mc303",
+  "version": "1.0.0",
+  "topology": "fixed",
+  "performanceDeck": {
+    "macros": [
+      {
+        "paramId": "tvf.cutoff",
+        "label": "CUTOFF"
+      },
+      {
+        "paramId": "tvf.resonance",
+        "label": "RESO"
+      },
+      {
+        "paramId": "tva.attack",
+        "label": "Attack"
+      },
+      {
+        "paramId": "tva.decay",
+        "label": "Decay"
+      },
+      {
+        "paramId": "tva.release",
+        "label": "Release"
+      },
+      {
+        "paramId": "lfo.depth",
+        "label": "Vibrato"
+      },
+      {
+        "paramId": "fx.reverbSend",
+        "label": "Reverb"
+      },
+      {
+        "paramId": "fx.delaySend",
+        "label": "Delay"
+      }
+    ],
+    "xyPad": {
+      "x": "tvf.cutoff",
+      "y": "tvf.resonance",
+      "labels": [
+        "RESO+",
+        "OPEN",
+        "RESO-",
+        "DARK"
+      ]
+    }
+  },
   "parameters": [
     {
       "id": "p1.on",

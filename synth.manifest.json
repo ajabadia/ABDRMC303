@@ -1,0 +1,46 @@
+{
+  "$schema": "../ABDShared/Contracts/synth_manifest.schema.json",
+  "schemaVersion": "1.0.0",
+  "productId": "abdrmc303",
+  "archetype": "dedicated_synth",
+  "brand": {
+    "title": "ABDRMC303",
+    "subtitle": "Roland MC-303 Groovebox"
+  },
+  "theme": {
+    "defaultFamily": "mc303",
+    "defaultPolarity": "dark",
+    "chassisMaterial": "anodized-dark",
+    "cheekStyle": "none"
+  },
+  "engine": {
+    "typeId": "mc303_synth",
+    "contractId": "roland_mc303",
+    "parameterSpecId": "roland_mc303_parameter_spec",
+    "modulationMatrixId": null,
+    "surfaceMode": "unitkit_blocks"
+  },
+  "banks": {
+    "mode": "abdbank",
+    "abdModelFolder": "ABDRMC303",
+    "scopeModels": [
+      "abdrmc303"
+    ],
+    "graduatesFromBaseRompler": true
+  },
+  "fxRack": [],
+  "tools": {
+    "arpeggiator": true,
+    "chordModal": false,
+    "mpcPads": true,
+    "pianoRoll": true,
+    "controlSequencer": false,
+    "midiLearn": true,
+    "performanceDeck": false,
+    "liveSysExInspector": false
+  },
+  "custom": {
+    "cppHooks": null,
+    "webEntry": null
+  }
+}

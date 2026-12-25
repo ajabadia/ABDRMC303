@@ -27,11 +27,6 @@ bool isFiniteMember(const choc::value::ValueView& v, const char* k, double def, 
 std::string Abdrmc303PluginEngine::handleCustomBridgeCall(std::string_view method, std::string_view argsJson)
 {
     if (argsJson.size() > kMaxRpcArgsBytes) return "{\"ok\":false}";
-    if (engine_.hasPendingProgramChange())
-    {
-        std::lock_guard<std::mutex> lk(engineMutex_);
-        applyPendingProgramChangeLocked();
-    }
 
     choc::value::Value args;
     bool parsed = false;
@@ -85,13 +80,9 @@ std::string Abdrmc303PluginEngine::handleCustomBridgeCall(std::string_view metho
     // Engine-domain RPCs: values are physical (Hz, ms, dB-like sends), as used by the WebUI.
     if (method == "getEngineStateJson")
     {
-        std::string out;
-        {
-            std::lock_guard<std::mutex> lk(engineMutex_);
-            applyPendingProgramChangeLocked();
-            out = engine_.serializeStateJson();
-        }
-        return out;
+        std::lock_guard<std::mutex> lk(controlMutex_);
+        drainControlSyncLocked();
+        return controlEngine_.serializeStateJson();
     }
     if (method == "setEngineStateJson")
     {
@@ -151,13 +142,17 @@ std::string Abdrmc303PluginEngine::handleCustomBridgeCall(std::string_view metho
         double chRaw = 0.0;
         if (!parsed || !args.isObject() || !isFiniteMember(args, "channel", 0.0, chRaw)) return "{\"ok\":false}";
         const int ch = std::clamp(static_cast<int>(std::lround(chRaw)), 0, 16);
-        { std::lock_guard<std::mutex> lk(engineMutex_); midiChannel_ = ch; }
+        {
+            std::lock_guard<std::mutex> lk(controlMutex_);
+            controlMidiChannel_ = ch;
+            pushAudioMidiChannel(ch);
+        }
         return std::string("{\"ok\":true,\"channel\":") + std::to_string(ch) + "}";
     }
     if (method == "getMidiChannel")
     {
-        std::lock_guard<std::mutex> lk(engineMutex_);
-        return std::string("{\"channel\":") + std::to_string(midiChannel_) + "}";
+        std::lock_guard<std::mutex> lk(controlMutex_);
+        return std::string("{\"channel\":") + std::to_string(controlMidiChannel_) + "}";
     }
     if (method == "setArpConfig")
     {
@@ -198,17 +193,17 @@ std::string Abdrmc303PluginEngine::handleCustomBridgeCall(std::string_view metho
         bool bank = false;
         bool drum = false;
         {
-            std::lock_guard<std::mutex> lk(engineMutex_);
-            ok = engine_.mountBankFromFile(path);
+            std::lock_guard<std::mutex> lk(controlMutex_);
+            ok = controlEngine_.mountBankFromFile(path);
             if (ok)
             {
                 snapshotStoreFromEngineLocked(regValues, hasValue);
                 updateCachedPresetNameLocked();
+                applyStoreSnapshot(regValues, hasValue);
             }
-            bank = engine_.isBankMounted();
-            drum = engine_.isActiveStateDrumMode();
+            bank = controlEngine_.isBankMounted();
+            drum = controlEngine_.isActiveStateDrumMode();
         }
-        if (ok) applyStoreSnapshot(regValues, hasValue);
         bankMounted_.store(bank, std::memory_order_relaxed);
         drumMode_.store(drum, std::memory_order_relaxed);
         return ok ? "{\"ok\":true}" : "{\"ok\":false}";

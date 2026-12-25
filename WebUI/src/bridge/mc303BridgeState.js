@@ -4,11 +4,13 @@ export function createMc303BridgeState({ specs, initialPresets, rpc, isNative, w
   const state = {};
   for (const sp of specs) state[sp.key] = sp.defaultValue ?? 0;
   let presetIndex = 0;
+  let customPresetName = '';
   let factoryPresets = initialPresets.slice();
   let activeDrumKit = { kitName: '', slotsByNote: new Map(), notes: [] };
   let pollTimer = null;
 
-  const getPresetName = () => factoryPresets[presetIndex]?.name || `Preset ${presetIndex + 1}`;
+  const getPresetName = () => customPresetName || factoryPresets[presetIndex]?.name || `Preset ${presetIndex + 1}`;
+  const setPresetName = (name) => { customPresetName = String(name || '').trim(); emitState(); };
   const emitState = () => onState({ ...state, presetIndex, presetName: getPresetName() });
   const emitPresets = () => onPresets(factoryPresets);
 
@@ -71,6 +73,7 @@ export function createMc303BridgeState({ specs, initialPresets, rpc, isNative, w
   const loadFactoryPreset = async (idx) => {
     const clamped = Math.max(0, Math.min(factoryPresets.length - 1, Number(idx) || 0));
     presetIndex = clamped;
+    customPresetName = '';
     const isDrum = Boolean(factoryPresets[clamped]?.isDrum);
     state['mode.drum'] = isDrum ? 1 : 0;
     if (wasmBridge) {
@@ -93,6 +96,7 @@ export function createMc303BridgeState({ specs, initialPresets, rpc, isNative, w
     state,
     getPresetIndex: () => presetIndex,
     getPresetName,
+    setPresetName,
     getFactoryPresetMeta: () => factoryPresets.slice(),
     listFactoryPresets: () => factoryPresets.map((p) => p.name),
     getDrumPadLabel: (note) => activeDrumKit.slotsByNote.get(Number(note)) || null,

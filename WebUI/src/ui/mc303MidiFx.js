@@ -1,5 +1,6 @@
 import '@abdsynths/shared/components/MidiFaceplates/styles/midi-faceplates.css';
-import { MidiFaceplateModal, createStandaloneMidiFxChain } from '@abdsynths/shared/components';
+import { MidiFaceplateModal } from '@abdsynths/shared/components/MidiFaceplates/MidiFaceplateModal.js';
+import { createStandaloneMidiFxChain } from '@abdsynths/shared/components/MidiFaceplates/StandaloneMidiFxChain.js';
 import { createStandaloneMidiLearn } from '@abdsynths/shared/components/midiLearn.js';
 import { PARAMETERS_SPEC } from '../contracts/registry.gen.js';
 

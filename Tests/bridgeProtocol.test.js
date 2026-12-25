@@ -5,7 +5,9 @@ import path from 'node:path';
 // Keeps WebUI/contracts/bridge-protocol.json in lockstep with the RPC dispatch in C++.
 const ROOT = path.resolve(__dirname, '..');
 const protocol = JSON.parse(fs.readFileSync(path.join(ROOT, 'WebUI', 'contracts', 'bridge-protocol.json'), 'utf8'));
-const rpcCpp = fs.readFileSync(path.join(ROOT, 'Source', 'Plugin', 'Mc303PluginRpc.cpp'), 'utf8');
+const localRpcCpp = fs.readFileSync(path.join(ROOT, 'Source', 'Plugin', 'Mc303PluginRpc.cpp'), 'utf8');
+const sharedRpcPath = path.join(ROOT, '..', 'ABDShared', 'Code', 'PluginWrapper', 'StandaloneSynthRpc.h');
+const rpcCpp = localRpcCpp + ((localRpcCpp.includes('StandaloneSynthRpc.h') && fs.existsSync(sharedRpcPath)) ? ('\n' + fs.readFileSync(sharedRpcPath, 'utf8')) : '');
 const implemented = new Set([...rpcCpp.matchAll(/method == "([A-Za-z]+)"/g)].map((m) => m[1]));
 
 describe('bridge-protocol.json contract', () => {

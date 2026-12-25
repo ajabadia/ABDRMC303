@@ -1,6 +1,7 @@
 #pragma once
 
 #include "DiagnosticProbe/DiagnosticSignalProbe.h"
+#include "PluginWrapper/AudioPatchMailbox.h"
 #include "PluginWrapper/IPluginEngine.h"
 #include "PluginWrapper/ParamGrouping.h"
 #include "PluginWrapper/PluginBridgeJson.h"
@@ -45,10 +46,44 @@ static_assert(std::is_trivially_copyable_v<UiCommand>);
 
 struct RawMidiChunk
 {
-    std::array<std::uint8_t, 1024> bytes {};
+    std::array<std::uint8_t, 512> bytes {};
     std::uint16_t size { 0 };
 };
 static_assert(std::is_trivially_copyable_v<RawMidiChunk>);
+
+struct AudioControlCmd
+{
+    enum class Kind : std::uint8_t
+    {
+        SetParam = 0,
+        LoadPreset = 1,
+        SetMidiChannel = 2
+    };
+    Kind kind { Kind::SetParam };
+    int index { 0 };
+    std::array<char, 48> key {};
+    float engineValue { 0.0f };
+};
+static_assert(std::is_trivially_copyable_v<AudioControlCmd>);
+
+struct ArpConfigSnapshot
+{
+    bool enabled { false };
+    bool hasKeySync { false };
+    bool keySync { false };
+    bool patternMaskEnabled { false };
+    bool turnOffNotes { false };
+    int latchMode { 0 };
+    int motif { 0 };
+    int octaves { 1 };
+    int patternLength { 16 };
+    float bpm { 120.0f };
+    float gate { 0.5f };
+    float swingPercent { 0.0f };
+    float stepBeats { 0.25f };
+    std::array<bool, 32> stepActive {};
+};
+static_assert(std::is_trivially_copyable_v<ArpConfigSnapshot>);
 
 class Abdrmc303PluginEngine final : public abd::plugin::PluginEngineBase
 {
@@ -106,18 +141,23 @@ public:
     [[nodiscard]] std::string getTelemetryJson() const override;
     bool bootstrapWorkspaceAndMountBank();
 
-    void syncStoreFromEngine() noexcept;
-    // Engine-unit (physical) writes used by the WebUI. Each one takes the lock and refreshes drumMode_.
+    void syncStoreFromEngine() const noexcept;
     bool setEngineParamByKey(std::string_view key, float value) noexcept;
     bool deserializeEngineStateJson(std::string_view jsonText) noexcept;
 
 private:
-    void applyPendingProgramChangeLocked() noexcept;
-    void updateCachedPresetNameLocked();
+    void drainControlSyncLocked() const noexcept;
+    void applyPendingProgramChangeLocked() const noexcept;
+    void updateCachedPresetNameLocked() const noexcept;
+    void processMidiChunkControlLocked(const RawMidiChunk& chunk) const noexcept;
+    void pushAudioParam(std::string_view key, float engineVal) noexcept;
+    void pushAudioPreset(int presetIndex) noexcept;
+    void pushAudioMidiChannel(int ch) noexcept;
+    void drainAudioQueues() noexcept;
+    void processMidiChunkAudio(const RawMidiChunk& chunk) noexcept;
     [[nodiscard]] bool isAllowedBankFilePath(std::string_view rawPath) const;
-    void processRawMidiLocked(const std::uint8_t* data, std::size_t size) noexcept;
     void snapshotStoreFromEngineLocked(std::array<float, kParamCount>& regValues, std::array<bool, kParamCount>& hasValue) const noexcept;
-    void applyStoreSnapshot(const std::array<float, kParamCount>& regValues, const std::array<bool, kParamCount>& hasValue) noexcept;
+    void applyStoreSnapshot(const std::array<float, kParamCount>& regValues, const std::array<bool, kParamCount>& hasValue) const noexcept;
     [[nodiscard]] std::string getBankStatusJson() const;
     [[nodiscard]] std::string getFactoryPresetsJson() const;
     [[nodiscard]] std::string getActiveDrumKitMetaJson() const;
@@ -125,27 +165,44 @@ private:
 
     double sampleRate_ { 48000.0 };
     std::atomic<double> sampleRateAtomic_ { 48000.0 };
-    int midiChannel_ { 0 };
-    abd::synth::mc303::Mc303SoundEngine engine_;
     std::array<abd::plugin::ParamDescriptor, kParamCount> descriptors_ {};
-    abd::synth::FlatParamStore<kParamCount> paramStore_ {};
-    std::array<std::atomic<bool>, kParamCount> dirtyParams_ {};
-    std::atomic<bool> hasDirtyParams_ { false };
+    mutable abd::synth::FlatParamStore<kParamCount> paramStore_ {};
     abd::plugin::ParamGroupRegistry groups_ {};
     abd::synth::DiagnosticSignalProbe probe_ {};
+
+    mutable std::mutex controlMutex_;
+    mutable abd::synth::mc303::Mc303SoundEngine controlEngine_;
+    mutable int controlMidiChannel_ { 0 };
+    mutable std::array<std::atomic<bool>, kParamCount> controlDirtyParams_ {};
+    mutable std::atomic<bool> hasControlDirtyParams_ { false };
+    mutable abd::plugin::SpscQueue<RawMidiChunk, 32> controlMidiMirrorQueue_ {};
+    mutable std::array<char, 64> currentPresetName_ {};
+
+    abd::synth::mc303::Mc303SoundEngine audioEngine_;
+    int audioMidiChannel_ { 0 };
+    abd::engines::EngineTransportContext audioTransport_ {};
+
+    std::array<std::atomic<bool>, kParamCount> dirtyParams_ {};
+    std::atomic<bool> hasDirtyParams_ { false };
     abd::plugin::SpscQueue<UiCommand, 256> uiCmdQueue_;
-    abd::plugin::SpscQueue<RawMidiChunk, 32> rawMidiQueue_ {};
+    abd::plugin::SpscQueue<RawMidiChunk, 32> audioMidiQueue_ {};
+    abd::plugin::SpscQueue<AudioControlCmd, 512> audioControlQueue_ {};
+    abd::plugin::AudioPatchMailbox<ArpConfigSnapshot> arpMailbox_ {};
+    std::atomic<double> transportBpmAtomic_ { 0.0 };
+    std::atomic<float> transportMasterTuneAtomic_ { 0.0f };
+    std::atomic<bool> hasTransportUpdateAtomic_ { false };
+    std::array<std::atomic<float>, static_cast<std::size_t>(abd::synth::mc303::ControlInputId::Count)> controlInputsAtomic_ {};
+    std::atomic<bool> hasControlInputsAtomic_ { false };
+    std::atomic<bool> clearControlInputsAtomic_ { false };
+
     std::atomic<float> peakL_ { 0.0f };
     std::atomic<float> peakR_ { 0.0f };
     std::atomic<int> activeVoices_ { 0 };
     std::atomic<std::uint32_t> voiceMask_ { 0u };
-    std::atomic<bool> drumMode_ { false };
+    mutable std::atomic<bool> drumMode_ { false };
     std::atomic<bool> bankMounted_ { false };
     std::array<std::atomic<float>, kScopeSize> scopeRing_ {};
     std::atomic<std::uint32_t> scopeWritePos_ { 0u };
-    mutable std::mutex presetNameMutex_;
-    std::string cachedPresetName_ { "Init Acid Saw" };
-    mutable std::mutex engineMutex_;
 };
 
 } // namespace abd::mc303::plugin

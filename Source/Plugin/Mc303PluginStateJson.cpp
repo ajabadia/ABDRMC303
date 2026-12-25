@@ -55,7 +55,7 @@ void Abdrmc303PluginEngine::snapshotStoreFromEngineLocked(
     for (std::size_t i = 0; i < kParamCount; ++i)
     {
         float v = 0.0f;
-        hasValue[i] = engine_.getParamByKey(descriptors_[i].key, v);
+        hasValue[i] = controlEngine_.getParamByKey(descriptors_[i].key, v);
         if (hasValue[i])
             regValues[i] = std::clamp(engineToRegistry(descriptors_[i].key, v), descriptors_[i].minValue, descriptors_[i].maxValue);
     }
@@ -63,7 +63,7 @@ void Abdrmc303PluginEngine::snapshotStoreFromEngineLocked(
 
 void Abdrmc303PluginEngine::applyStoreSnapshot(
     const std::array<float, kParamCount>& regValues,
-    const std::array<bool, kParamCount>& hasValue) noexcept
+    const std::array<bool, kParamCount>& hasValue) const noexcept
 {
     for (std::size_t i = 0; i < kParamCount; ++i)
         paramStore_.setSlot(i, hasValue[i] ? regValues[i] : descriptors_[i].defaultValue);
@@ -77,16 +77,19 @@ bool Abdrmc303PluginEngine::deserializeEngineStateJson(std::string_view jsonText
     bool ok = false;
     bool drum = false;
     {
-        std::lock_guard<std::mutex> lk(engineMutex_);
-        ok = engine_.deserializeStateJson(jsonText);
+        std::lock_guard<std::mutex> lk(controlMutex_);
+        drainControlSyncLocked();
+        ok = controlEngine_.deserializeStateJson(jsonText);
         if (ok)
         {
             snapshotStoreFromEngineLocked(regValues, hasValue);
             updateCachedPresetNameLocked();
+            applyStoreSnapshot(regValues, hasValue);
+            for (std::size_t i = 0; i < kParamCount; ++i)
+                if (hasValue[i]) pushAudioParam(descriptors_[i].key, registryToEngine(descriptors_[i].key, regValues[i]));
         }
-        drum = engine_.isActiveStateDrumMode();
+        drum = controlEngine_.isActiveStateDrumMode();
     }
-    if (ok) applyStoreSnapshot(regValues, hasValue);
     drumMode_.store(drum, std::memory_order_relaxed);
     return ok;
 }
@@ -98,10 +101,10 @@ std::string Abdrmc303PluginEngine::serializeStateJson() const
     std::string engineJson;
     int midiCh = 0;
     {
-        std::lock_guard<std::mutex> lk(engineMutex_);
-        const_cast<Abdrmc303PluginEngine*>(this)->applyPendingProgramChangeLocked();
-        engineJson = engine_.serializeStateJson();
-        midiCh = midiChannel_;
+        std::lock_guard<std::mutex> lk(controlMutex_);
+        drainControlSyncLocked();
+        engineJson = controlEngine_.serializeStateJson();
+        midiCh = controlMidiChannel_;
         snapshotStoreFromEngineLocked(regValues, hasValue);
     }
 
@@ -218,40 +221,53 @@ bool Abdrmc303PluginEngine::deserializeStateJson(std::string_view jsonText)
     std::array<float, kParamCount> regValues {};
     std::array<bool, kParamCount> hasValue {};
     {
-        std::lock_guard<std::mutex> lk(engineMutex_);
-        applyPendingProgramChangeLocked();
+        std::lock_guard<std::mutex> lk(controlMutex_);
+        drainControlSyncLocked();
         if (isEngineDomain)
         {
-            const bool ok = engine_.deserializeStateJson(jsonText);
+            const bool ok = controlEngine_.deserializeStateJson(jsonText);
             if (ok)
             {
                 snapshotStoreFromEngineLocked(regValues, hasValue);
                 updateCachedPresetNameLocked();
+                applyStoreSnapshot(regValues, hasValue);
+                for (std::size_t i = 0; i < kParamCount; ++i)
+                    if (hasValue[i]) pushAudioParam(descriptors_[i].key, registryToEngine(descriptors_[i].key, regValues[i]));
             }
             applied = ok;
-            drum = engine_.isActiveStateDrumMode();
+            drum = controlEngine_.isActiveStateDrumMode();
         }
         else
         {
-            if (presetIndex >= 0 && presetIndex < engine_.getFactoryPresetCount())
-                applied = engine_.loadFactoryPreset(presetIndex) || applied;
-            if (newMidiChannel >= 0) midiChannel_ = newMidiChannel;
+            if (presetIndex >= 0 && presetIndex < controlEngine_.getFactoryPresetCount())
+            {
+                if (controlEngine_.loadFactoryPreset(presetIndex))
+                {
+                    applied = true;
+                    pushAudioPreset(presetIndex);
+                }
+            }
+            if (newMidiChannel >= 0)
+            {
+                controlMidiChannel_ = newMidiChannel;
+                pushAudioMidiChannel(newMidiChannel);
+            }
             for (const auto& u : updates)
             {
                 if (u.descriptorIndex >= 0)
-                {
                     paramStore_.setSlot(static_cast<std::size_t>(u.descriptorIndex), u.regValue);
-                    applied = engine_.setParamByKey(u.key, u.engineValue) || applied;
+                if (controlEngine_.setParamByKey(u.key, u.engineValue))
+                {
+                    applied = true;
+                    pushAudioParam(u.key, u.engineValue);
                 }
-                else
-                    applied = engine_.setParamByKey(u.key, u.engineValue) || applied;
             }
             snapshotStoreFromEngineLocked(regValues, hasValue);
             updateCachedPresetNameLocked();
-            drum = engine_.isActiveStateDrumMode();
+            applyStoreSnapshot(regValues, hasValue);
+            drum = controlEngine_.isActiveStateDrumMode();
         }
     }
-    if (!isEngineDomain || applied) applyStoreSnapshot(regValues, hasValue);
     if (!isEngineDomain || applied) drumMode_.store(drum, std::memory_order_relaxed);
     return applied;
 }

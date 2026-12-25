@@ -39,11 +39,13 @@ bool isPathInsideDir(const std::filesystem::path& candidate, const std::filesyst
 }
 } // namespace
 
-void Abdrmc303PluginEngine::updateCachedPresetNameLocked()
+void Abdrmc303PluginEngine::updateCachedPresetNameLocked() const noexcept
 {
-    const char* name = engine_.getCurrentPresetName();
-    std::lock_guard<std::mutex> lk(presetNameMutex_);
-    cachedPresetName_ = (name && name[0] != '\0') ? name : "Init Acid Saw";
+    const char* name = controlEngine_.getCurrentPresetName();
+    abd::plugin::copyFixedSynthName(
+        currentPresetName_.data(),
+        currentPresetName_.size(),
+        (name && name[0] != '\0') ? name : "Init Acid Saw");
 }
 
 bool Abdrmc303PluginEngine::isAllowedBankFilePath(std::string_view rawPath) const
@@ -97,15 +99,18 @@ bool Abdrmc303PluginEngine::bootstrapWorkspaceAndMountBank()
     std::array<float, kParamCount> regValues {};
     std::array<bool, kParamCount> hasValue {};
     {
-        std::lock_guard<std::mutex> lk(engineMutex_);
+        std::lock_guard<std::mutex> lk(controlMutex_);
         if (!romPath.empty())
-            mounted = engine_.mountBankFromFile(romPath.string());
+        {
+            mounted = controlEngine_.mountBankFromFile(romPath.string());
+            (void)audioEngine_.mountBankFromFile(romPath.string());
+        }
         snapshotStoreFromEngineLocked(regValues, hasValue);
         updateCachedPresetNameLocked();
-        bank = engine_.isBankMounted();
-        drum = engine_.isActiveStateDrumMode();
+        applyStoreSnapshot(regValues, hasValue);
+        bank = controlEngine_.isBankMounted();
+        drum = controlEngine_.isActiveStateDrumMode();
     }
-    applyStoreSnapshot(regValues, hasValue);
     bankMounted_.store(bank, std::memory_order_relaxed);
     drumMode_.store(drum, std::memory_order_relaxed);
     return mounted;

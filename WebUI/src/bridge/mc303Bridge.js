@@ -1,5 +1,5 @@
 import { createWebViewBridgeClient, detectHostKind } from '@abdsynths/shared/utils/WebViewBridgeClient.js';
-import { createGestureTracker } from '@abdsynths/shared/components';
+import { createGestureTracker } from '@abdsynths/shared/components/paramGesture.js';
 import { BaseWasmAudioBridge } from '@abdsynths/shared/utils/wasm/BaseWasmAudioBridge.js';
 import { MC303_ALL_PARAM_SPECS } from '@abdsynths/shared/components/SynthEngines/Mc303/mc303Blocks.js';
 import { MC303_FACTORY_PRESETS } from '@abdsynths/shared/components/SynthEngines/Mc303/mc303ParamSpecs.js';
@@ -25,8 +25,8 @@ export function createMc303Bridge(options = {}) {
   let audioInitPromise = null;
 
   const wasmBridge = !isNative ? new BaseWasmAudioBridge({
-    processorName: 'mc303-wasm-processor',
-    workletUrls: ['/wasm/mc303Worklet.js', './wasm/mc303Worklet.js'],
+    processorName: 'abd-universal-wasm-processor',
+    workletUrls: ['/wasm/universalSynthWorklet.js', './wasm/universalSynthWorklet.js'],
     wasmUrls: ['/wasm/abdrmc303_dsp.wasm', './wasm/abdrmc303_dsp.wasm'],
   }) : null;
   const client = createWebViewBridgeClient({ wasmBridge });
@@ -99,7 +99,7 @@ export function createMc303Bridge(options = {}) {
     getDrumPadLabel: model.getDrumPadLabel, getDrumKitNotes: model.getDrumKitNotes, getActiveDrumKitName: model.getActiveDrumKitName,
     refreshNativePresets: model.refreshNativePresets, refreshActiveDrumKit: model.refreshActiveDrumKit, startNativeSync: model.startNativeSync,
     onPresetsChange: (cb) => { presetsCbs.add(cb); return () => presetsCbs.delete(cb); },
-    getPresetIndex: model.getPresetIndex, getPresetName: model.getPresetName, loadFactoryPreset: model.loadFactoryPreset,
+    getPresetIndex: model.getPresetIndex, getPresetName: model.getPresetName, setPresetName: model.setPresetName, loadFactoryPreset: model.loadFactoryPreset,
     beginGesture: (key) => { if (REGISTRY_KEYS.has(key)) gestures.beginGesture(key); },
     endGesture: (key) => { if (REGISTRY_KEYS.has(key)) gestures.endGesture(key); },
     endAllGestures: () => gestures.endAllGestures(),
@@ -119,11 +119,9 @@ export function createMc303Bridge(options = {}) {
     },
     getParam: (key) => state[key],
     getState: () => ({ ...state, presetIndex: model.getPresetIndex(), presetName: model.getPresetName() }),
-    async getStateJson() {
-      if (!isNative) return stampEngineState(JSON.stringify(state));
-      const res = await rpc('getEngineStateJson', {});
-      return typeof res === 'string' ? stampEngineState(res) : stampEngineState(JSON.stringify(state));
-    },
+    getStateJson: () => (!isNative
+      ? stampEngineState(JSON.stringify({ preset: model.getPresetIndex(), presetName: model.getPresetName(), params: state }))
+      : rpc('getEngineStateJson', {}).then((res) => stampEngineState(typeof res === 'string' ? res : JSON.stringify(state)))),
     async setStateJson(stateJson) {
       if (wasmBridge) wasmBridge.post({ type: 'SET_STATE_JSON', stateJson: wrapEngineStateForWasm(stateJson) });
       else {
