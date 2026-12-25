@@ -1,4 +1,4 @@
-name: CI
+name: ABDRMC303 CI
 
 on:
   push:
@@ -6,112 +6,15 @@ on:
   pull_request:
   workflow_dispatch:
 
+permissions:
+  contents: read
+
 concurrency:
-  group: ci-${{ github.ref }}
+  group: abdrmc303-ci-${{ github.ref }}
   cancel-in-progress: true
 
 jobs:
-  dsp:
-    uses: ajabadia/ABDShared/.github/workflows/reusable-dsp-ci.yml@main
+  synth-ci:
+    uses: ajabadia/ABDShared/.github/workflows/reusable-synth-ci.yml@main
     with:
-      test-targets: >-
-        ABDRMC303_DrySmoke
-        Mc303PluginAdapterTests
-        Mc303StressAndDspTests
-
-  web:
-    name: JS tests (vitest) & registry check
-    runs-on: windows-latest
-    timeout-minutes: 30
-    steps:
-      - name: Checkout ABDRMC303
-        uses: actions/checkout@v4
-
-      - name: Checkout ABDShared
-        uses: actions/checkout@v4
-        with:
-          repository: ajabadia/ABDShared
-          path: _deps/ABDShared
-
-      - name: Checkout ABDBankManager
-        uses: actions/checkout@v4
-        with:
-          repository: ajabadia/ABDBankManager
-          path: _deps/ABDBankManager
-
-      - name: Node
-        uses: actions/setup-node@v4
-        with:
-          node-version: 22
-
-      - name: Herramientas de test
-        shell: pwsh
-        run: |
-          $tools = "$env:RUNNER_TEMP\deps"
-          npm install --no-save --no-package-lock --no-audit --no-fund --prefix $tools `
-            vitest@1.6.1 vite@5.4.21 jsdom@24.1.3
-          if ($LASTEXITCODE -ne 0) { throw "npm install failed" }
-
-      - name: Enlazar workspace y paquetes compartidos
-        shell: pwsh
-        run: |
-          $root = $env:GITHUB_WORKSPACE
-          New-Item -ItemType Junction -Path node_modules -Target "$env:RUNNER_TEMP\deps\node_modules" | Out-Null
-          New-Item -ItemType Junction -Path "$root\..\ABDShared" -Target "$root\_deps\ABDShared" | Out-Null
-          New-Item -ItemType Junction -Path "$root\..\ABDBankManager" -Target "$root\_deps\ABDBankManager" | Out-Null
-          New-Item -ItemType Junction -Path "$root\..\node_modules" -Target "$root\node_modules" | Out-Null
-          $scope = "node_modules\@abdsynths"
-          New-Item -ItemType Directory -Force -Path $scope | Out-Null
-          New-Item -ItemType Junction -Path "$scope\shared" -Target "$root\_deps\ABDShared" | Out-Null
-          New-Item -ItemType Junction -Path "$scope\midi-keyb" -Target "$root\_deps\ABDShared\Code\MidiKeyboard" | Out-Null
-          New-Item -ItemType Junction -Path "$scope\bank-manager-workspace" -Target "$root\_deps\ABDBankManager\packages\workspace" | Out-Null
-
-      - name: Verificar registro de parámetros
-        shell: pwsh
-        run: |
-          node _deps\ABDShared\Scripts\registry\cli.mjs --input Source\State\parameters_schema.json --cpp Source\Generated\ParameterRegistry.gen.h --js WebUI\src\contracts\registry.gen.js --namespace ABDRMC303::Registry --check
-          if ($LASTEXITCODE -ne 0) { throw "Registry check failed" }
-
-      - name: Pruebas JS
-        shell: pwsh
-        run: |
-          & "$env:RUNNER_TEMP\deps\node_modules\.bin\vitest.cmd" run --reporter=dot
-          if ($LASTEXITCODE -ne 0) { throw "Vitest failed" }
-
-      - name: Seguridad XSS (security_scan)
-        shell: pwsh
-        run: |
-          node _deps\ABDShared\Scripts\qa\security_scan.mjs --root WebUI
-          if ($LASTEXITCODE -ne 0) { throw "security_scan failed" }
-
-      - name: Límites de líneas (audit_line_limits)
-        shell: pwsh
-        run: |
-          $audit = "_deps\ABDShared\Scripts\hygiene\audit_line_limits.py"
-          foreach ($dir in @("WebUI", "Tests", "Source", "Scripts")) {
-            python $audit --root $dir --strict
-            if ($LASTEXITCODE -ne 0) { throw "audit_line_limits failed ($dir)" }
-          }
-
-      - name: Construir WebUI (dist)
-        shell: pwsh
-        run: |
-          & "$env:RUNNER_TEMP\deps\node_modules\.bin\vite.cmd" build
-          if ($LASTEXITCODE -ne 0) { throw "Vite build failed" }
-
-      - name: Subir WebUI (dist)
-        uses: actions/upload-artifact@v4
-        with:
-          name: webui-dist
-          path: WebUI/dist
-          if-no-files-found: error
-
-  pluginval-vst3:
-    needs: web
-    uses: ajabadia/ABDShared/.github/workflows/reusable-pluginval.yml@main
-    with:
-      cmake-source-dir: dry
-      vst3-target: ABDRMC303_VST3
-      vst3-name: ABDRMC303.vst3
-      webui-dist-artifact: webui-dist
-      verify-embedded-bundle: true
+      synth_repo: ABDRMC303

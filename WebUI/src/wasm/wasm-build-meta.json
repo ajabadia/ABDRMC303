@@ -3,6 +3,6 @@
   "productId": "abdrmc303",
   "wasmFile": "WebUI/src/wasm/abdrmc303_dsp.wasm",
   "wasmSha256": "4fb64a692bf634fbd66fa7d2b96aa3c182e40bf7368f1c3216aa3d764dc2653e",
-  "dspSourcesSha256": "23973484a197df9b4b52f7ba1ccd2d1d13d5752c694f561cddf3f8c4c074d794",
-  "sharedCommit": "49ac04b1"
+  "dspSourcesSha256": "8eb832e7a4c45e960cc2bda4994a911b5de6f4eb83b43549b9432837480164c7",
+  "sharedCommit": "eec85a43"
 }
